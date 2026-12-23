@@ -73,7 +73,13 @@ utente Spotify ritrova in auto:
 | **Home** | brano/coda in riproduzione, Liked Songs, **Popolari ora**, **Nuove uscite**, ascoltati di recente, Download, musica locale, **Preferiti** (solo se non vuoto) |
 | **Recenti** | playlist avviate davvero (dalla più recente), poi i brani ascoltati di recente |
 | **Sfoglia** | **Radio FM** (stazioni in diretta), poi gruppi di generi/mood di YouTube Music → generi → playlist del genere → brani |
-| **Libreria** | Playlist salvate, Album salvati, Artisti (dalla cronologia di ascolto), Podcast e show, **Radio preferite** (le stazioni col cuore) |
+| **Libreria** | Playlist (la cartella delle playlist salvate), Liked Songs (subito sotto, in cima all'elenco come sul telefono), Album salvati, Artisti (dalla cronologia di ascolto), Podcast e show, **Radio preferite** (le stazioni col cuore) |
+
+Un cuore, un import o una modifica alle playlist riscrive le righe di **Home**,
+della **Libreria** e di ogni pagina playlist: `refreshCarPlaylists()` annuncia
+quei nodi (`playlistNodeIds()` elenca gli id `playlist:<id>`), altrimenti l'auto
+continua a mostrare l'elenco letto alla connessione e una canzone messa col cuore
+dal telefono non compare in Liked Songs in auto.
 
 **Nuove uscite** è un nodo con tre sottomenu, non una lista piatta di brani:
 

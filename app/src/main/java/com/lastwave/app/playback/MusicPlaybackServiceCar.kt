@@ -285,6 +285,19 @@ internal fun MusicPlaybackService.publishCarBrowseState(state: MusicPlayerState)
         notifyChildrenChangedSafely(OriginOsMusicCard.LIST_CURRENT)
     }
 
+/**
+ * A like, an import or an edit rewrote the saved playlists. The car keeps the
+ * rows it read for a node until that node is announced again, so without this
+ * a song liked on the phone stayed invisible in Liked Songs (and in every
+ * playlist page) until the head unit reconnected.
+ */
+internal suspend fun MusicPlaybackService.refreshCarPlaylists() {
+        notifyCarLibraryChanged(AndroidAutoMediaLibrary.PLAYLISTS_ID)
+        notifyChildrenChangedSafely(AndroidAutoMediaLibrary.HOME_ID)
+        notifyChildrenChangedSafely(AndroidAutoMediaLibrary.LIBRARY_ID)
+        androidAutoLibrary.playlistNodeIds().forEach { notifyChildrenChangedSafely(it) }
+    }
+
 internal fun MusicPlaybackService.notifyCarLibraryChanged(parentId: String) {
         runCatching {
             notifyChildrenChanged(AndroidAutoMediaLibrary.ROOT_ID)

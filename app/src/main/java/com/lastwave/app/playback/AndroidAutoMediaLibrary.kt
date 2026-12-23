@@ -917,6 +917,24 @@ class AndroidAutoMediaLibrary @Inject constructor(
         return (local + filteredRemote).distinctBy { it.id }.sortedByDescending { it.createdAtMillis }
     }
 
+    /** Media ids of the playlist pages: every library write rewrites the rows
+     *  they show, and the car keeps the children it read the last time. */
+    suspend fun playlistNodeIds(): List<String> =
+        getMergedPlaylists().map { "$PLAYLIST_PREFIX${it.id}" }
+
+    /** This app's own Liked Songs row, shared by Home and the library. */
+    private suspend fun likedSongsRow(): MediaBrowserCompat.MediaItem? =
+        runCatching { playlistRepository.getLikedSongs() }.getOrNull()
+            ?.takeIf { it.tracks.isNotEmpty() }
+            ?.let { liked ->
+                browsableItem(
+                    mediaId = "$PLAYLIST_PREFIX${liked.id}",
+                    title = liked.title,
+                    subtitle = trackCountLabel(liked.tracks.size),
+                    iconUri = liked.coverUri(),
+                )
+            }
+
     private suspend fun resolvePlaylistWithTracks(playlistId: Long): SavedPlaylist? {
         val local = runCatching { playlistRepository.getById(playlistId) }.getOrNull()
         if (local != null && local.tracks.isNotEmpty()) {
@@ -945,18 +963,7 @@ class AndroidAutoMediaLibrary @Inject constructor(
         // Liked Songs and Local songs are ordinary saved playlists: pointing the
         // tab straight at their media ids reuses the playlist node, its track
         // list and its voice playback instead of duplicating them here.
-        runCatching { playlistRepository.getLikedSongs() }.getOrNull()
-            ?.takeIf { it.tracks.isNotEmpty() }
-            ?.let { liked ->
-                add(
-                    browsableItem(
-                        mediaId = "$PLAYLIST_PREFIX${liked.id}",
-                        title = liked.title,
-                        subtitle = trackCountLabel(liked.tracks.size),
-                        iconUri = liked.coverUri(),
-                    ),
-                )
-            }
+        likedSongsRow()?.let { add(it) }
         // The one node that has music on a fresh install: no playlist, no
         // download and no history yet.
         add(
@@ -1140,6 +1147,9 @@ class AndroidAutoMediaLibrary @Inject constructor(
 
     private suspend fun libraryItems(): List<MediaBrowserCompat.MediaItem> = buildList {
         add(browsableItem(PLAYLISTS_ID, "Playlist", "Le tue playlist e i mix salvati"))
+        // The phone pins Liked Songs above the saved playlists; the car does the
+        // same, so it is not buried at the bottom of the playlist list.
+        likedSongsRow()?.let { add(it) }
         val albums = savedAlbums()
         add(
             browsableItem(

@@ -20,6 +20,8 @@ import com.lastwave.app.data.music.YouTubePlaylistResult
 import com.lastwave.app.data.music.YouTubePlaylistSummary
 import com.lastwave.app.data.music.YouTubeMusicTrack
 import com.lastwave.app.data.playlist.CarMediaFavorites
+import com.lastwave.app.data.playlist.LIKED_SONGS_MODE
+import com.lastwave.app.data.playlist.LIKED_SONGS_TITLE
 import com.lastwave.app.data.playlist.PlaylistRepository
 import com.lastwave.app.data.playlist.RecentPlaylistStore
 import com.lastwave.app.data.playlist.SavedPlaylist
@@ -692,6 +694,62 @@ class AndroidAutoMediaLibrarySearchTest {
 
         // Un testo che non nomina nessuna stazione non aggiunge la cartella.
         assertTrue(library.search("Nomatch").none { it.description.title.toString() == "Radio FM" })
+    }
+
+    @Test
+    fun likedSongsIsPinnedInTheLibraryAndTheCarIsToldToReloadItsPage() = runBlocking {
+        val liked = SavedPlaylist(
+            id = 4L,
+            title = LIKED_SONGS_TITLE,
+            subtitle = "Songs you like in LastWave",
+            mode = LIKED_SONGS_MODE,
+            tracks = listOf(
+                GeneratedTrack(name = "Prima", artist = "Artista", durationMs = 180_000L),
+                GeneratedTrack(name = "Seconda", artist = "Artista", durationMs = 200_000L),
+            ),
+            createdAtMillis = 1L,
+        )
+        val playlistRepository = mockk<PlaylistRepository>(relaxed = true)
+        coEvery { playlistRepository.getLikedSongs() } returns liked
+        coEvery { playlistRepository.getLocalSongs() } returns null
+        coEvery { playlistRepository.getAll() } returns listOf(liked)
+        coEvery { playlistRepository.getById(4L) } returns liked
+        val library = AndroidAutoMediaLibrary(
+            context = mockk<Context> { every { packageName } returns "com.lastwave.app" },
+            playlistRepository = playlistRepository,
+            ytMusicLibraryManager = mockk(relaxed = true) { every { playlists } returns MutableStateFlow(emptyList()) },
+            downloadedTrackDao = mockk<DownloadedTrackDao>(relaxed = true),
+            searchRepository = mockk(relaxed = true),
+            innerTube = mockk<InnerTubeMusicApi>(relaxed = true),
+            carMediaFavorites = CarMediaFavorites(MemoryPreferences()),
+            artistRepository = mockk<ArtistRepository>(relaxed = true),
+            statsRepository = mockk<SongPlayStatsRepository>(relaxed = true),
+            moodsRepository = mockk<MoodsRepository>(relaxed = true),
+            podcastRepository = mockk<PodcastRepository>(relaxed = true),
+            radioRepository = mockk(relaxed = true),
+            radioFavorites = RadioFavoritesRepository(MemoryPreferences(), CoroutineScope(Dispatchers.Unconfined)),
+            recentPlaylistStore = RecentPlaylistStore(MemoryPreferences()),
+            settingsPreferences = SettingsPreferences(MemoryPreferences(), RuntimeEnvironment.getApplication()),
+        )
+
+        // La riga sta in cima alla Libreria, non in fondo all'elenco delle playlist.
+        val libraryItems = library.loadChildren(AndroidAutoMediaLibrary.LIBRARY_ID, MusicPlayerState())
+        assertEquals("Liked Songs", libraryItems[1].description.title.toString())
+        assertEquals("playlist:4", libraryItems[1].description.mediaId)
+        assertEquals("2 tracks", libraryItems[1].description.subtitle.toString())
+        assertTrue(
+            library.loadChildren(AndroidAutoMediaLibrary.HOME_ID, MusicPlayerState())
+                .any { it.description.mediaId == "playlist:4" },
+        )
+
+        // Il nodo della playlist è quello che le canzoni messe col cuore dal
+        // telefono riscrivono: senza annunciarlo l'auto tiene le righe lette
+        // alla connessione e le canzoni nuove restano fuori.
+        assertTrue("playlist:4" in library.playlistNodeIds())
+        assertEquals(
+            listOf("♡ Save to favorites", "Riproduzione casuale", "Prima", "Seconda"),
+            library.loadChildren("playlist:4", MusicPlayerState()).titles(),
+        )
     }
 
     private fun List<MediaBrowserCompat.MediaItem>.titles() =

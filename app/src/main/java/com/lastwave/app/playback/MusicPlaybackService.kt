@@ -387,7 +387,7 @@ class MusicPlaybackService : MediaBrowserServiceCompat() {
         }
         scope.launch {
             androidAutoLibrary.playlistChanges.collect {
-                notifyCarLibraryChanged(AndroidAutoMediaLibrary.PLAYLISTS_ID)
+                refreshCarPlaylists()
                 notifyChildrenChangedSafely(OriginOsMusicCard.LIST_FAVORITE)
                 wavePlaylistShortcuts = loadWavePlaylistShortcuts()
                 publishWaveWidget(musicPlayer.state.value, force = true)
