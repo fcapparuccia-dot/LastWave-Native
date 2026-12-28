@@ -161,7 +161,7 @@ jobs:
           test -x "$AAPT"
           "$APKSIGNER" verify --print-certs "$APK" > signer.txt
           CERT_SHA=$(sed -n 's/.*certificate SHA-256 digest: //p' signer.txt | head -n1 | tr 'A-F' 'a-f')
-          EXPECTED_CERT_SHA256="${EXPECTED_CERT_SHA256:-ed79fe6fd316b592eed4aab8831ea83f8cd0923e6e5b08d1e6a7ac7fd20951d0}"
+          EXPECTED_CERT_SHA256="${EXPECTED_CERT_SHA256:-4d268a76e03f70c33f0f3f392b6bbb4b5149edd190954626cc39ba53da063def}"
           EXPECTED_CERT_SHA256=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr 'A-F' 'a-f')
           case "$CERT_SHA" in
             "${EXPECTED_CERT_SHA256}") echo "Release signer verified: $CERT_SHA" ;;

@@ -52,6 +52,12 @@ enum class ApkVariant {
     UNIVERSAL,
     /** vivo Origin Island build (separate package); never mixed with the others. */
     VIVO_ORIGIN,
+    /**
+     * Debug build (package com.lastwave.app.debug, debug signing key). Only the
+     * debug APK installs over it: a release APK is another package under
+     * another key, so it would add a second app instead of updating.
+     */
+    DEBUG_BUILD,
 }
 
 @Singleton
@@ -84,6 +90,10 @@ class AppUpdateManager @Inject constructor(
                buildType.contains("uncompressed", ignoreCase = true)
     }
 
+    /** Debug installs update from the -debug APK only: same package, same key. */
+    private fun isDebugBuild(): Boolean =
+        runCatching { BuildConfig.BUILD_TYPE }.getOrDefault("").equals("debug", ignoreCase = true)
+
     fun getPreferredVariant(): String? = prefs.getString("preferred_variant", null)
 
     fun setPreferredVariant(variant: String?) {
@@ -111,7 +121,7 @@ class AppUpdateManager @Inject constructor(
             }
             try {
                 val request = Request.Builder()
-                    .url("https://api.github.com/repos/Clash-Projects/LastWave-native/releases/latest")
+                    .url("https://api.github.com/repos/$UPDATE_REPO/releases/latest")
                     .header("Accept", "application/vnd.github.v3+json")
                     .header("User-Agent", "LastWave-Android")
                     .build()
@@ -122,19 +132,22 @@ class AppUpdateManager @Inject constructor(
 
                 if (!response.isSuccessful) {
                     val code = response.code
+                    // 404 = fork senza release pubblicate: non va mostrato come errore.
+                    val reason = if (code == 404) "No releases published yet" else "Could not check updates (HTTP $code)"
                     _updateInfo.update {
                         it.copy(
                             isChecking = false,
-                            message = if (!isSilent) "Could not check updates (HTTP $code)" else null,
+                            message = if (!isSilent) reason else null,
                         )
                     }
+                    response.close()
                     return@launch
                 }
 
                 val body = response.body?.string().orEmpty()
                 val json = JSONObject(body)
                 val tagName = json.optString("tag_name", "")
-                val releaseUrl = json.optString("html_url", "https://github.com/Clash-Projects/LastWave-native/releases")
+                val releaseUrl = json.optString("html_url", "https://github.com/$UPDATE_REPO/releases")
                 val releaseNotes = json.optString("body", "")
                 val releaseTitle = json.optString("name", "")
                 val publishedAt = json.optString("published_at", "")
@@ -163,6 +176,7 @@ class AppUpdateManager @Inject constructor(
                     isUncompressed = isUncompressedBuild(),
                     sdkInt = Build.VERSION.SDK_INT,
                     isVivoOrigin = BuildConfig.VIVO_ORIGIN,
+                    isDebugBuild = isDebugBuild(),
                 )
                 val downloadUrl = bestAsset?.downloadUrl ?: releaseUrl
                 val downloadFileName = bestAsset?.name
@@ -224,7 +238,7 @@ class AppUpdateManager @Inject constructor(
     /** The release page, for the dialog's GitHub button. */
     fun openReleasePage(context: Context) {
         val targetUrl = _updateInfo.value.releaseUrl.ifBlank {
-            "https://github.com/Clash-Projects/LastWave-native/releases"
+            "https://github.com/$UPDATE_REPO/releases"
         }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -271,10 +285,18 @@ class AppUpdateManager @Inject constructor(
     }
 
     companion object {
+        /**
+         * Repo da cui si leggono gli aggiornamenti: era Clash-Projects/LastWave-native,
+         * ma quelle release sono firmate con una chiave diversa e non si installano
+         * sopra questa build, quindi il dialog di aggiornamento era solo rumore.
+         */
+        const val UPDATE_REPO = "fcapparuccia-dot/LastWave-Native"
+
         fun classifyAsset(name: String): ApkVariant {
             val lower = name.lowercase()
             return when {
                 lower.contains("vivo") -> ApkVariant.VIVO_ORIGIN
+                lower.contains("debug") -> ApkVariant.DEBUG_BUILD
                 lower.contains("uncompressed") || lower.contains("-raw") || lower.contains("_raw") -> ApkVariant.UNCOMPRESSED
                 lower.contains("android7") || lower.contains("legacy") -> ApkVariant.ANDROID7
                 else -> ApkVariant.UNIVERSAL
@@ -286,16 +308,19 @@ class AppUpdateManager @Inject constructor(
             isUncompressed: Boolean,
             sdkInt: Int,
             isVivoOrigin: Boolean = false,
+            isDebugBuild: Boolean = false,
         ): ReleaseAsset? {
-            // The vivo build is a different package: installing the other APK
-            // would add a second app instead of updating, so each build only
-            // ever picks from its own pool.
+            // The vivo build and the debug build are other packages under other
+            // keys: the APK of the release channel installs next to them (or
+            // fails with INSTALL_FAILED_UPDATE_INCOMPATIBLE) instead of
+            // updating, so each build only ever picks from its own pool.
             val apkAssets = assets.filter {
                 it.name.endsWith(".apk", ignoreCase = true) && it.downloadUrl.isNotBlank() &&
-                    (classifyAsset(it.name) == ApkVariant.VIVO_ORIGIN) == isVivoOrigin
+                    (classifyAsset(it.name) == ApkVariant.VIVO_ORIGIN) == isVivoOrigin &&
+                    (classifyAsset(it.name) == ApkVariant.DEBUG_BUILD) == isDebugBuild
             }
             if (apkAssets.isEmpty()) return null
-            if (isVivoOrigin) return apkAssets.first()
+            if (isVivoOrigin || isDebugBuild) return apkAssets.first()
 
             val target = when {
                 sdkInt < 29 -> ApkVariant.ANDROID7
@@ -313,6 +338,7 @@ class AppUpdateManager @Inject constructor(
                         ApkVariant.UNCOMPRESSED -> if (lower.contains("universal")) 2 else 1
                         ApkVariant.ANDROID7 -> if (lower.contains("android7")) 2 else 1
                         ApkVariant.VIVO_ORIGIN -> 1
+                        ApkVariant.DEBUG_BUILD -> 1
                     }
                 }
             }
@@ -334,6 +360,7 @@ class AppUpdateManager @Inject constructor(
                         ?: apkAssets.firstOrNull()
                 }
                 ApkVariant.VIVO_ORIGIN -> apkAssets.firstOrNull()
+                ApkVariant.DEBUG_BUILD -> apkAssets.firstOrNull()
             }
         }
     }

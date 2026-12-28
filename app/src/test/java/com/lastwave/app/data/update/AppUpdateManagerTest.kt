@@ -38,6 +38,9 @@ class AppUpdateManagerTest {
         assertThat(AppUpdateManager.classifyAsset("LastWave-v4.2.4-beta-raw.apk"))
             .isEqualTo(ApkVariant.UNCOMPRESSED)
 
+        assertThat(AppUpdateManager.classifyAsset("LastWave-v4.2.4-debug.apk"))
+            .isEqualTo(ApkVariant.DEBUG_BUILD)
+
         assertThat(AppUpdateManager.classifyAsset("LastWave-v4.2.4-universal.apk"))
             .isEqualTo(ApkVariant.UNIVERSAL)
         assertThat(AppUpdateManager.classifyAsset("LastWave-v4.2.4-release.apk"))
@@ -142,6 +145,46 @@ class AppUpdateManagerTest {
             isVivoOrigin = true,
         )
         assertThat(selected).isNull()
+    }
+
+    private val assetsWithDebug = sampleAssets + ReleaseAsset(
+        name = "LastWave-v4.2.4-debug.apk",
+        downloadUrl = "https://example.com/debug",
+    )
+
+    @Test
+    fun selectBestAsset_debugBuild_onlySelectsDebugApk() {
+        val selected = AppUpdateManager.selectBestAsset(
+            assets = assetsWithDebug,
+            isUncompressed = false,
+            sdkInt = 34,
+            isDebugBuild = true,
+        )
+        assertThat(selected?.name).isEqualTo("LastWave-v4.2.4-debug.apk")
+    }
+
+    @Test
+    fun selectBestAsset_debugBuild_withoutDebugApk_selectsNothing() {
+        val selected = AppUpdateManager.selectBestAsset(
+            assets = sampleAssets,
+            isUncompressed = false,
+            sdkInt = 34,
+            isDebugBuild = true,
+        )
+        assertThat(selected).isNull()
+    }
+
+    @Test
+    fun selectBestAsset_normalBuild_neverSelectsDebugApk() {
+        val onlyDebug = listOf(
+            ReleaseAsset(name = "LastWave-v4.2.4-debug.apk", downloadUrl = "https://example.com/debug"),
+        )
+        assertThat(
+            AppUpdateManager.selectBestAsset(assets = onlyDebug, isUncompressed = false, sdkInt = 34),
+        ).isNull()
+        assertThat(
+            AppUpdateManager.selectBestAsset(assets = assetsWithDebug, isUncompressed = false, sdkInt = 34)?.name,
+        ).isEqualTo("LastWave-v4.2.4-universal.apk")
     }
 
     @Test

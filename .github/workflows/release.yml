@@ -44,6 +44,19 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Check the tag matches the app version
+        env:
+          TAG: ${{ inputs.tag_name }}
+        run: |
+          # A tag behind or ahead of versionName makes the update dialog offer a
+          # release whose APK still reports the installed version: bump
+          # versionName (and versionCode) in app/build.gradle.kts, commit, then tag.
+          VERSION=$(grep -m1 -oE 'versionName = "[^"]+"' app/build.gradle.kts | sed -E 's/.*"(.*)"/\1/')
+          if [ "$VERSION" != "${TAG#v}" ]; then
+            echo "::error::tag $TAG does not match versionName $VERSION in app/build.gradle.kts"
+            exit 1
+          fi
+
       - name: Grant Gradle execute permission
         run: chmod +x gradlew
 
@@ -138,6 +151,55 @@ jobs:
           fi
           ls -lh final_apk/
 
+      # The phone runs the debug build (package com.lastwave.app.debug, signed
+      # with DEBUG_KEYSTORE_BASE64). A release-signed APK is another package
+      # under another key, so "Update now" would install a second app instead
+      # of updating: publish the debug APK too, built and signed exactly like
+      # build-debug-apk.yml does, so the in-app update has something the
+      # installer accepts (AppUpdateManager picks it by name, debug builds only).
+      - name: Write the debug signing key from the repository secret
+        env:
+          KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::DEBUG_KEYSTORE_BASE64 is empty: add the base64 of %USERPROFILE%\.android\debug.keystore as a repository secret"
+            exit 1
+          fi
+          mkdir -p ~/.android
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 --decode > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey > /dev/null
+
+      - name: Build phone debug APK (com.lastwave.app.debug)
+        env:
+          ADDON_CLIENT_SECRET: ${{ secrets.ADDON_CLIENT_SECRET }}
+          LASTWAVE_LYRICS_TOKEN: ${{ secrets.LASTWAVE_LYRICS_TOKEN }}
+          LASTWAVE_LYRICS_URL: ${{ secrets.LASTWAVE_LYRICS_URL }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD || secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ALIAS || secrets.RELEASE_KEY_ALIAS || 'release_key' }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.RELEASE_KEY_PASSWORD }}
+          # Quoted as one bash argument: an unquoted -PapplicationId=a.b.c lets
+          # the tail after the first dot be parsed as a Gradle task name.
+          APP_ID: com.lastwave.app.debug
+        run: ./gradlew :app:assembleDebug "-PapplicationId=$APP_ID" --stacktrace
+
+      - name: Stage and sign phone debug APK
+        run: |
+          TAG="${{ inputs.tag_name }}"
+          APK="final_apk/LastWave-v${TAG}-debug.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          SDKROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(find "$SDKROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)
+          # AGP 9 signs the debug variant with a key of its own: re-sign with the
+          # keystore the phone already trusts, or the installer refuses the update.
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks ~/.android/debug.keystore --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out "$APK.resigned" "$APK"
+          mv "$APK.resigned" "$APK"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+
       - name: Verify APK signatures + publish checksums
         env:
           EXPECTED_CERT_SHA256: ${{ secrets.EXPECTED_CERT_SHA256 }}
@@ -146,15 +208,22 @@ jobs:
           # never ship an APK signed by the wrong key. apksigner verify only
           # proves *a* signature is valid, not whose it is — so we also pin the
           # signer certificate digest.
-          # EXPECTED_CERT_SHA256 defaults to the current release key prefix;
-          # override with the full digest via a repo secret when the key rotates.
+          # EXPECTED_CERT_SHA256 defaults to this fork's release key prefix
+          # (4d268a76...); override with the full digest via a repo secret when
+          # the key rotates. The upstream default (ed79fe6f...) was the upstream
+          # key and rejected every APK this fork signs.
           SDKROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           APKSIGNER=$(find "$SDKROOT/build-tools" -maxdepth 2 -name apksigner 2>/dev/null | head -n1)
           if [ -z "$APKSIGNER" ]; then
             echo "::error::apksigner not found under $SDKROOT — refusing to publish unverified APKs"
             exit 1
           fi
-          EXPECTED_CERT_SHA256="${EXPECTED_CERT_SHA256:-ed79fe6f}"
+          EXPECTED_CERT_SHA256="${EXPECTED_CERT_SHA256:-4d268a76}"
+          # The -debug APK is signed with the developer debug key (it updates the
+          # phone's debug install), every other APK with the release key.
+          DEBUG_CERT_SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey 2>/dev/null \
+            | grep -m1 'SHA256:' | sed 's/.*SHA256: *//' | tr -d ':' | tr 'A-Z' 'a-z')
           for apk in final_apk/*.apk; do
             echo "Verifying $apk ..."
             "$APKSIGNER" verify --print-certs "$apk" > /dev/null || { echo "::error::APK failed signature verification: $apk"; exit 1; }
@@ -162,9 +231,13 @@ jobs:
             if [ -z "$CERT_SHA" ]; then
               echo "::error::Could not read signing certificate digest for $apk"; exit 1
             fi
+            case "$apk" in
+              *-debug.apk) expected="$DEBUG_CERT_SHA256" ;;
+              *) expected="$EXPECTED_CERT_SHA256" ;;
+            esac
             case "$CERT_SHA" in
-              ${EXPECTED_CERT_SHA256}*) echo "Signer cert OK: $CERT_SHA" ;;
-              *) echo "::error::$apk signed by unexpected certificate ($CERT_SHA); expected prefix ${EXPECTED_CERT_SHA256}"; exit 1 ;;
+              ${expected}*) echo "Signer cert OK: $CERT_SHA" ;;
+              *) echo "::error::$apk signed by unexpected certificate ($CERT_SHA); expected prefix ${expected}"; exit 1 ;;
             esac
           done
           echo "All APK signatures valid and match the pinned certificate."
@@ -185,6 +258,7 @@ jobs:
           | **`LastWave-v__TAG__-universal-uncompressed.apk`** (~89 MB) | **Android 10+ (Android 10 – 16+)** | **Raw Release.** Unminified debuggable variant with uncompressed native libraries. |
           | **`LastWave-v__TAG__-android7.apk`** (~17 MB) | **Android 7.0 – 9.0 (Legacy)** | **Legacy Android 7.0+ Variant.** Built with compressed native libraries for older package managers. |
           | **`LastWave-v__TAG__-vivo-origin.apk`** (~22 MB) | **vivo phones (OriginOS)** | **vivo Origin Island & music widget build.** Separate APK so vivo's Origin Island and music widget show LastWave. |
+          | **`LastWave-v__TAG__-debug.apk`** (~137 MB) | **Debug installs (`com.lastwave.app.debug`)** | **In-app update package for debug installs.** Debug build signed with the debug key: the only APK that installs over a debug-signed copy without uninstalling it. |
 
           > [!NOTE]
           > **vivo users (`LastWave-v__TAG__-vivo-origin.apk`):** OriginOS only shows apps from vivo's own allowlist in Origin Island and the music widget, so this build uses an allowlisted package name. It installs as a **separate app** next to regular LastWave (data is not shared), it **cannot be installed alongside the real QQ Music app**, and it updates itself from this vivo APK only. If you installed an older vivo build (shown as Spotify), uninstall it first.
