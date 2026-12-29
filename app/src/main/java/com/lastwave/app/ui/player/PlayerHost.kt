@@ -92,6 +92,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -550,7 +551,18 @@ fun PlayerHost(
                         }
                     },
             ) {
-                Box(Modifier.fillMaxSize().liquidGlassSource(if (miniGlass) miniBackdrop else null)) {
+                // Android 15+ forces every window edge-to-edge, so the three-button
+                // navigation bar sat on top of scrolling content and read as transparent.
+                // Reserving the navigation-bar inset lifts the screens off the system bar
+                // and leaves it painted by the theme Surface behind it. windowInsetsPadding
+                // consumes the inset it applies, so a screen's own safeDrawing bottom
+                // padding shrinks by the same amount instead of stacking on top of it.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding()
+                        .liquidGlassSource(if (miniGlass) miniBackdrop else null),
+                ) {
                     com.lastwave.app.ui.common.AmbientAnimationsGate(visible = { !contentCovered }) {
                         content()
                     }
