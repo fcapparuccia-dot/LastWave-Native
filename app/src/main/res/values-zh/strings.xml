@@ -621,6 +621,10 @@
     <string name="home_menu_cd">菜单</string>
     <string name="home_play">玩</string>
     <string name="home_mix">混合</string>
+    <string name="home_search_hint">在 LastWave 中搜索</string>
+    <string name="home_shortcut_for_you">为你打造</string>
+    <string name="home_shortcut_infinity">无限播放</string>
+    <string name="home_shortcut_genres">音乐流派</string>
     <string name="gen_mode_top">热门曲目</string>
     <string name="gen_mode_top_desc">您有史以来播放次数最多的曲目</string>
     <string name="gen_mode_recent">最近的曲目</string>

@@ -618,6 +618,10 @@
     <string name="home_menu_cd">Tidak bisa</string>
     <string name="home_play">Mainkan</string>
     <string name="home_mix">Campur</string>
+    <string name="home_search_hint">Cari di LastWave</string>
+    <string name="home_shortcut_for_you">Untuk Anda</string>
+    <string name="home_shortcut_infinity">Infinity</string>
+    <string name="home_shortcut_genres">Genre musik</string>
     <string name="gen_mode_top">Lagu Teratas</string>
     <string name="gen_mode_top_desc">Lagu Anda yang paling sering diputar sepanjang masa</string>
     <string name="gen_mode_recent">Lagu Terbaru</string>

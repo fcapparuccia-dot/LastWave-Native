@@ -618,6 +618,10 @@
     <string name="home_menu_cd">메뉴</string>
     <string name="home_play">플레이</string>
     <string name="home_mix">믹스</string>
+    <string name="home_search_hint">LastWave에서 검색</string>
+    <string name="home_shortcut_for_you">맞춤 추천</string>
+    <string name="home_shortcut_infinity">인피니티</string>
+    <string name="home_shortcut_genres">음악 장르</string>
     <string name="gen_mode_top">인기 트랙</string>
     <string name="gen_mode_top_desc">역대 가장 많이 재생된 트랙</string>
     <string name="gen_mode_recent">최근 트랙</string>

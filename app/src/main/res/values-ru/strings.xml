@@ -618,6 +618,10 @@
     <string name="home_menu_cd">Меню</string>
     <string name="home_play">Играть</string>
     <string name="home_mix">Микс</string>
+    <string name="home_search_hint">Поиск в LastWave</string>
+    <string name="home_shortcut_for_you">Для вас</string>
+    <string name="home_shortcut_infinity">Бесконечность</string>
+    <string name="home_shortcut_genres">Музыкальные жанры</string>
     <string name="gen_mode_top">Лучшие треки</string>
     <string name="gen_mode_top_desc">Ваши самые популярные треки за все время</string>
     <string name="gen_mode_recent">Последние треки</string>

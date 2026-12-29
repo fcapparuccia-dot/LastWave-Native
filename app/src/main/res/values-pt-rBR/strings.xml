@@ -618,6 +618,10 @@
     <string name="home_menu_cd">Cardápio</string>
     <string name="home_play">Jogar</string>
     <string name="home_mix">Misturar</string>
+    <string name="home_search_hint">Pesquisar no LastWave</string>
+    <string name="home_shortcut_for_you">Feito para você</string>
+    <string name="home_shortcut_infinity">Infinity</string>
+    <string name="home_shortcut_genres">Gêneros musicais</string>
     <string name="gen_mode_top">Principais faixas</string>
     <string name="gen_mode_top_desc">Suas faixas mais tocadas de todos os tempos</string>
     <string name="gen_mode_recent">Faixas recentes</string>

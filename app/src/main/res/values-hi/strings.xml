@@ -622,6 +622,10 @@
     <string name="home_menu_cd">मेनू</string>
     <string name="home_play">खेलो</string>
     <string name="home_mix">मिश्रण</string>
+    <string name="home_search_hint">LastWave में खोजें</string>
+    <string name="home_shortcut_for_you">आपके लिए</string>
+    <string name="home_shortcut_infinity">इन्फिनिटी</string>
+    <string name="home_shortcut_genres">संगीत शैलियाँ</string>
     <string name="gen_mode_top">शीर्ष ट्रैक</string>
     <string name="gen_mode_top_desc">आपका अब तक का सबसे अधिक बजाया जाने वाला ट्रैक</string>
     <string name="gen_mode_recent">हाल के ट्रैक</string>

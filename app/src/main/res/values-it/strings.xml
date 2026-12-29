@@ -657,6 +657,10 @@
     <string name="home_menu_cd">Menu</string>
     <string name="home_play">Riproduci</string>
     <string name="home_mix">Mix</string>
+    <string name="home_search_hint">Cerca in LastWave</string>
+    <string name="home_shortcut_for_you">Creato per te</string>
+    <string name="home_shortcut_infinity">Infinity</string>
+    <string name="home_shortcut_genres">Generi Musicali</string>
 
     <!-- Generate -->
     <string name="gen_mode_top">Brani top</string>

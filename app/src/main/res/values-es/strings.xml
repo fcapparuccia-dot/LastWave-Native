@@ -817,6 +817,10 @@
     <string name="home_menu_cd">Menú</string>
     <string name="home_play">Jugar</string>
     <string name="home_mix">Mezclar</string>
+    <string name="home_search_hint">Buscar en LastWave</string>
+    <string name="home_shortcut_for_you">Hecho para ti</string>
+    <string name="home_shortcut_infinity">Infinity</string>
+    <string name="home_shortcut_genres">Géneros musicales</string>
     <string name="gen_mode_top">Pistas principales</string>
     <string name="gen_mode_top_desc">Tus temas más reproducidos de todos los tiempos.</string>
     <string name="gen_mode_recent">Pistas recientes</string>

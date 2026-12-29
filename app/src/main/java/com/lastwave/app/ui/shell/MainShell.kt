@@ -132,8 +132,8 @@ import com.lastwave.app.ui.common.AmbientAnimationsGate
 import com.lastwave.app.ui.common.ExpressiveMotion
 import com.lastwave.app.ui.common.PredictiveBackScreen
 import com.lastwave.app.ui.common.adaptiveContentWidth
-import com.lastwave.app.ui.feed.FeedScreen
 import com.lastwave.app.ui.home.HomeScreen
+import com.lastwave.app.ui.home.HomeTabScreen
 import com.lastwave.app.ui.player.LocalChromeCollapse
 import com.lastwave.app.ui.player.collapsedNavPill
 import com.lastwave.app.ui.player.collapsingNavBar
@@ -240,8 +240,10 @@ private fun <T> navSpring() = ExpressiveMotion.spatialSpring<T>()
 fun MainShell(
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenSearchQuery: (String) -> Unit,
     onOpenDiscover: () -> Unit,
     onOpenGenres: () -> Unit,
+    onOpenMoods: () -> Unit = {},
     onOpenListeningStats: () -> Unit = {},
     onOpenFriends: () -> Unit,
     onOpenFriendProfile: (username: String, displayName: String?, avatarUrl: String?) -> Unit = { _, _, _ -> },
@@ -259,7 +261,6 @@ fun MainShell(
 ) {
     val tabs = MainTab.entries
     val pagerState = rememberPagerState(pageCount = { tabs.size })
-    val feedTapEvents = remember { kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     // Drive the dock selection from an explicit tab index instead of
@@ -405,6 +406,16 @@ fun MainShell(
         var composeAllTabs by remember { mutableStateOf(false) }
         val allTabs = composeAllTabs || selectedTabIndex != feedIndex || pagerState.isScrollInProgress
         if (allTabs) LaunchedEffect(Unit) { composeAllTabs = true }
+        // "Libreria" on the Home tab opens the Playlists tab through the same
+        // state the dock drives: selectedTabIndex first, so the dock selection
+        // and the pager agree on the jump frame.
+        val openLibraryTab: () -> Unit = {
+            val libraryIndex = tabs.indexOf(MainTab.PLAYLISTS)
+            if (libraryIndex >= 0) {
+                selectedTabIndex = libraryIndex
+                scope.launch { pagerState.animateScrollToPage(libraryIndex) }
+            }
+        }
         HorizontalPager(
             state = pagerState,
             beyondViewportPageCount = if (allTabs) tabs.size - 1 else 0,
@@ -430,23 +441,17 @@ fun MainShell(
                     onBack = { scope.launch { pagerState.animateScrollToPage(feedIndex) } },
                 ) {
                     when (tabs[page]) {
-                        MainTab.FEED -> FeedScreen(
+                        MainTab.FEED -> HomeTabScreen(
                             onOpenSettings = onOpenSettings,
                             onOpenSearch = onOpenSearch,
-                            onOpenDiscover = onOpenDiscover,
-                            onOpenGenres = onOpenGenres,
-                            onOpenPlaylist = onOpenPlaylist,
-                            onOpenFeedPlaylist = onOpenFeedPlaylist,
-                            onOpenGenerator = onOpenGenerator,
-                            onOpenFriends = onOpenFriends,
-                            onOpenFriendProfile = onOpenFriendProfile,
-                            onOpenNewReleases = onOpenNewReleases,
-                            onOpenDownloads = onOpenDownloads,
-                            onOpenPodcasts = onOpenPodcasts,
-                            onOpenPodcastShow = onOpenPodcastShow,
+                            onOpenSearchQuery = onOpenSearchQuery,
+                            onOpenLibrary = openLibraryTab,
                             onOpenRadioFm = onOpenRadioFm,
-                            onOpenYouTubeLogin = onOpenYouTubeLogin,
-                            feedTapEvents = feedTapEvents,
+                            onOpenPodcasts = onOpenPodcasts,
+                            onOpenNewReleases = onOpenNewReleases,
+                            onOpenGenres = onOpenGenres,
+                            onOpenMoods = onOpenMoods,
+                            onOpenFeedPlaylist = onOpenFeedPlaylist,
                         )
                         MainTab.STATS -> HomeScreen(
                             onOpenSettings = onOpenSettings,
@@ -479,18 +484,16 @@ fun MainShell(
         val currentOnSelect by androidx.compose.runtime.rememberUpdatedState { index: Int ->
             navHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
             if (tabs[index] == MainTab.FEED) {
+                // Back from a detail screen (or from another tab) the pager goes
+                // to the Home page without animating: the detail push already
+                // covered the transition. Tapping Home while already there does
+                // nothing now — the tab has no list to scroll back to the top.
                 val wasOnDetail = onReturnToHome()
-                if (wasOnDetail) {
+                if (wasOnDetail || pagerState.currentPage != feedIndex) {
                     if (selectedTabIndex != feedIndex) selectedTabIndex = feedIndex
                     scope.launch { pagerState.scrollToPage(feedIndex) }
                     return@rememberUpdatedState
                 }
-                if (pagerState.currentPage != feedIndex) {
-                    if (selectedTabIndex != feedIndex) selectedTabIndex = feedIndex
-                    scope.launch { pagerState.scrollToPage(feedIndex) }
-                    return@rememberUpdatedState
-                }
-                feedTapEvents.tryEmit(Unit)
             } else {
                 if (index != selectedTabIndex) selectedTabIndex = index
                 scope.launch { pagerState.animateScrollToPage(index) }
@@ -499,18 +502,13 @@ fun MainShell(
         }
         val currentOnOpenGenerator by androidx.compose.runtime.rememberUpdatedState(onOpenGenerator)
 
-        // A scrub commits once on release. It must never use Feed's re-tap
-        // refresh action, or enqueue a page animation at every crossed tab.
-        fun selectLiquidTab(index: Int, refreshIfSelected: Boolean) {
+        // A scrub commits once on release and reuses the same tab switch as a
+        // tap; the Feed re-tap refresh it used to skip no longer exists (the
+        // Home tab is a fixed layout with nothing to scroll back to).
+        fun selectLiquidTab(index: Int) {
             navHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
             val isFeed = tabs[index] == MainTab.FEED
             val returnedFromDetail = isFeed && onReturnToHome()
-            val alreadySettled = selectedTabIndex == index &&
-                pagerState.settledPage == index && !pagerState.isScrollInProgress
-            if (refreshIfSelected && isFeed && alreadySettled && !returnedFromDetail) {
-                feedTapEvents.tryEmit(Unit)
-                return
-            }
             val request = ++liquidNavigationRequest
             liquidNavigationJob?.cancel()
             selectedTabIndex = index
@@ -528,10 +526,10 @@ fun MainShell(
             }
         }
         val currentOnLiquidSelect by androidx.compose.runtime.rememberUpdatedState { index: Int ->
-            selectLiquidTab(index, refreshIfSelected = true)
+            selectLiquidTab(index)
         }
         val currentOnScrubSelect by androidx.compose.runtime.rememberUpdatedState { index: Int ->
-            selectLiquidTab(index, refreshIfSelected = false)
+            selectLiquidTab(index)
         }
 
         androidx.compose.runtime.DisposableEffect(navigationBackdrop, navigationLiquidState, tabs, hideNavTabs) {

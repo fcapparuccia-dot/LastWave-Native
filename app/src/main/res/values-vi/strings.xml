@@ -778,6 +778,10 @@
     <string name="home_menu_cd">Menu</string>
     <string name="home_play">Phát</string>
     <string name="home_mix">Mix</string>
+    <string name="home_search_hint">Tìm kiếm trong LastWave</string>
+    <string name="home_shortcut_for_you">Dành cho bạn</string>
+    <string name="home_shortcut_infinity">Infinity</string>
+    <string name="home_shortcut_genres">Thể loại âm nhạc</string>
 
     <!-- Generate -->
     <string name="gen_mode_top">Bài hát hàng đầu</string>

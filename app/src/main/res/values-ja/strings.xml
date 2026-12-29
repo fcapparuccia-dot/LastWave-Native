@@ -618,6 +618,10 @@
     <string name="home_menu_cd">メニュー</string>
     <string name="home_play">遊ぶ</string>
     <string name="home_mix">ミックス</string>
+    <string name="home_search_hint">LastWave で検索</string>
+    <string name="home_shortcut_for_you">あなたへのおすすめ</string>
+    <string name="home_shortcut_infinity">インフィニティ</string>
+    <string name="home_shortcut_genres">音楽ジャンル</string>
     <string name="gen_mode_top">トップトラック</string>
     <string name="gen_mode_top_desc">史上最も再生されたトラック</string>
     <string name="gen_mode_recent">最近のトラック</string>

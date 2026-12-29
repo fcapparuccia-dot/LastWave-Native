@@ -295,8 +295,14 @@ fun LastWaveNavHost(
                     navController.navigate(Screen.Settings.route) { launchSingleTop = true }
                 },
                 onOpenSearch = { navController.navigate(Screen.Search.createRoute()) },
+                onOpenSearchQuery = { query ->
+                    navController.navigate(Screen.Search.createRoute(query))
+                },
                 onOpenDiscover = { navController.navigate(Screen.Discover.route) },
                 onOpenGenres = { navController.navigate(Screen.Genres.route) },
+                onOpenMoods = {
+                    navController.navigate(com.lastwave.app.ui.moods.MoodsRoutes.GROUPS)
+                },
                 onOpenListeningStats = { navController.navigate(Screen.ListeningStats.route) },
                 onOpenFriends = { navController.navigate(Screen.Friends.route) },
                 onOpenFriendProfile = { username, displayName, avatarUrl ->

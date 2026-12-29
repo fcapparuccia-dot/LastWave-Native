@@ -625,6 +625,10 @@
     <string name="home_menu_cd">Menus</string>
     <string name="home_play">Jouer</string>
     <string name="home_mix">Mélanger</string>
+    <string name="home_search_hint">Rechercher dans LastWave</string>
+    <string name="home_shortcut_for_you">Rien que pour vous</string>
+    <string name="home_shortcut_infinity">Infinity</string>
+    <string name="home_shortcut_genres">Genres musicaux</string>
     <string name="gen_mode_top">Meilleurs morceaux</string>
     <string name="gen_mode_top_desc">Vos morceaux les plus joués de tous les temps</string>
     <string name="gen_mode_recent">Pistes récentes</string>

@@ -655,6 +655,10 @@
     <string name="home_menu_cd">Menü</string>
     <string name="home_play">Çal</string>
     <string name="home_mix">Mix</string>
+    <string name="home_search_hint">LastWave\'de ara</string>
+    <string name="home_shortcut_for_you">Sana özel</string>
+    <string name="home_shortcut_infinity">Infinity</string>
+    <string name="home_shortcut_genres">Müzik türleri</string>
 
     <!-- Üret -->
     <string name="gen_mode_top">En Çok Dinlenenler</string>

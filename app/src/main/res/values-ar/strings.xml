@@ -618,6 +618,10 @@
     <string name="home_menu_cd">القائمة</string>
     <string name="home_play">العب</string>
     <string name="home_mix">مزيج</string>
+    <string name="home_search_hint">البحث في LastWave</string>
+    <string name="home_shortcut_for_you">صُنع لك</string>
+    <string name="home_shortcut_infinity">إنفينيتي</string>
+    <string name="home_shortcut_genres">الأنواع الموسيقية</string>
     <string name="gen_mode_top">أفضل المقاطع الصوتية</string>
     <string name="gen_mode_top_desc">المسارات الأكثر تشغيلًا على الإطلاق</string>
     <string name="gen_mode_recent">المسارات الأخيرة</string>
