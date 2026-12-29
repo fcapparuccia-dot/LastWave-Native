@@ -239,8 +239,6 @@ fun HomeTabScreen(
                 .statusBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp),
         )
-
-        }
     }
 }
 
