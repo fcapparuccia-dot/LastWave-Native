@@ -133,6 +133,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistScreen(
+    onBack: (() -> Unit)? = null,
     onOpenPlaylist: (Long) -> Unit = {},
     onOpenFeedPlaylist: (String) -> Unit = {},
     onOpenGenerator: () -> Unit = {},
@@ -177,6 +178,7 @@ fun PlaylistScreen(
         ) {
             var sortMenuExpanded by remember { mutableStateOf(false) }
             ExpressiveHeader(
+                onBack = onBack,
                 title = if (selectedPlaylists.isNotEmpty()) stringResource(R.string.pl_selected_count, selectedPlaylists.size) else stringResource(R.string.pl_title),
                 subtitle = if (selectedPlaylists.isNotEmpty()) {
                     stringResource(R.string.pl_select_more_hint)

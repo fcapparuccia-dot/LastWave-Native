@@ -69,7 +69,6 @@ import com.lastwave.app.ui.common.LocalAmbientAnimationsActive
 import com.lastwave.app.ui.common.headerGlassWash
 import com.lastwave.app.ui.feed.FeedUiState
 import com.lastwave.app.ui.feed.FeedViewModel
-import com.lastwave.app.ui.player.LocalMusicPlayer
 import com.lastwave.app.ui.shell.FloatingNavDefaults
 import com.lastwave.app.ui.theme.LayerBackdrop
 import com.lastwave.app.ui.theme.LocalLiquidGlass
@@ -85,9 +84,11 @@ import java.util.Locale
 /**
  * The Home tab of the bottom bar (MainTab.FEED), replacing the old feed on this
  * tab: a fixed layout with no scrolling list — top bar (account button +
- * search field), greeting with today's date, the shortcut grid (3 × 3 plus the
- * full-width "Moods & genres" banner as last row) and, when the player has a
- * track, the "last track" bar at the bottom. Design notes and rationale live in
+ * search field), greeting with today's date and the shortcut grid (3 × 3 plus
+ * the full-width "Moods & genres" banner as last row). There is no player bar
+ * of its own: the dock's mini player (PlayerHost) already sits above the
+ * bottom bar, so a second one here would only duplicate it and eat the height
+ * the fourth row needs. Design notes and rationale live in
  * `lastwave-home-draft/` (pieces 1–6).
  *
  * Every control is wired to something that already exists:
@@ -100,15 +101,14 @@ import java.util.Locale
  *    mood mosaic of the old feed opened);
  *  - Creato per te → the user's My Mix playlist when there is one, otherwise
  *    the infinite radio; Di tendenza → the charts queue from the top; Infinity
- *    → the infinite radio (same actions the old "My Mix" tile had);
- *  - last track bar → play/pause and next of the player.
+ *    → the infinite radio (same actions the old "My Mix" tile had).
  *
- * If the screen is too short for the grid (four 96 dp rows plus the
- * greeting and the last-track bar) the grid becomes vertically scrollable
- * instead of squeezing the tiles further, so nothing is ever clipped or
- * overlapped by the floating dock: the content reserves
- * [FloatingNavDefaults.contentBottomPadding], which already accounts for the
- * dock, the nav-bar inset and the mini player that sits above the dock.
+ * If the screen is too short for the grid (four 96 dp rows plus the greeting)
+ * the grid becomes vertically scrollable instead of squeezing the tiles
+ * further, so nothing is ever clipped or overlapped by the floating dock: the
+ * content reserves [FloatingNavDefaults.contentBottomPadding], which already
+ * accounts for the dock, the nav-bar inset and the mini player that sits above
+ * the dock.
  */
 @Composable
 fun HomeTabScreen(
@@ -126,16 +126,13 @@ fun HomeTabScreen(
     viewModel: FeedViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val player = LocalMusicPlayer.current
-    val chrome by player.chromeState.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
 
     val background = MaterialTheme.colorScheme.background
     var topBarHeightPx by remember { mutableIntStateOf(0) }
-    var resumeBarHeightPx by remember { mutableIntStateOf(0) }
-    // The content layer is the glass backdrop source, so the header and the
-    // last-track bar refract what actually sits behind them; the header also
-    // bakes in its own wash so it keeps a tint even over a flat background.
+    // The content layer is the glass backdrop source, so the header refracts
+    // what actually sits behind it; the header also bakes in its own wash so it
+    // keeps a tint even over a flat background.
     // rememberUpdatedState: the backdrop is remembered once, so it must read the
     // theme colours and the bar height of the latest composition instead of the
     // ones captured on the first draw.
@@ -149,9 +146,7 @@ fun HomeTabScreen(
     val glass = LocalLiquidGlass.current && isLiquidGlassBackdropSupported() && backdrop != null
     val barBackdrop = backdrop.takeIf { glass }
     val topBarHeight = with(LocalDensity.current) { topBarHeightPx.toDp() }
-    val resumeBarHeight = with(LocalDensity.current) { resumeBarHeightPx.toDp() }
     val bottomClearance = FloatingNavDefaults.contentBottomPadding()
-    val track = chrome.current
 
     val onShortcutClick: (Int) -> Unit = { index ->
         when (index) {
@@ -198,10 +193,7 @@ fun HomeTabScreen(
                     .fillMaxSize()
                     .padding(top = topBarHeight)
                     .padding(horizontal = 16.dp)
-                    .padding(
-                        bottom = bottomClearance + 16.dp +
-                            if (track != null) resumeBarHeight + 20.dp else 0.dp,
-                    ),
+                    .padding(bottom = bottomClearance + 16.dp),
             ) {
                 HomeGreeting(modifier = Modifier.padding(top = 24.dp))
                 BoxWithConstraints(
@@ -248,18 +240,6 @@ fun HomeTabScreen(
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp),
         )
 
-        if (track != null) {
-            HomeResumeBar(
-                track = track,
-                isPlaying = chrome.isPlaying,
-                onPlayClick = { player.togglePlayPause() },
-                onSkipClick = { player.next() },
-                backdrop = barBackdrop,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = bottomClearance + 16.dp)
-                    .onSizeChanged { if (it.height != resumeBarHeightPx) resumeBarHeightPx = it.height },
-            )
         }
     }
 }

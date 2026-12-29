@@ -22,22 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.lastwave.app.playback.PlayableTrack
 import java.time.LocalDate
-
-/**
- * Preview-only sample track: 48 dp artwork falls back to the placeholder because
- * [PlayerArtwork] gets no URL here.
- */
-private val previewTrack = PlayableTrack(
-    title = "Naal Naal Ve",
-    artist = "Darshan Raval & Suvarna Tiwari",
-)
-
-private val previewLongTrack = PlayableTrack(
-    title = "Late night discoveries and songs for the long way home",
-    artist = "Various Artists",
-)
 
 @Composable
 private fun HomePreviewFrame(dark: Boolean = true, content: @Composable () -> Unit) {
@@ -49,10 +34,11 @@ private fun HomePreviewFrame(dark: Boolean = true, content: @Composable () -> Un
 }
 
 /**
- * The Home column in the order [HomeTabScreen] draws it: greeting and date,
- * then the grid taking the height left by `weight(1f)`, then the last-track bar
- * 20 dp below. Uses the real [HomeShortcutGrid] and [HomeResumeBar] with
- * preview-only data, so it needs neither Hilt nor the player.
+ * The Home column in the order [HomeTabScreen] draws it: greeting and date, then
+ * the grid taking the height left by `weight(1f)`. Uses the real
+ * [HomeShortcutGrid] with preview-only data, so it needs neither Hilt nor the
+ * player (the player bar is the dock's mini player, which lives outside this
+ * tab).
  *
  * [scrollGrid] is the short-screen branch: the four 96 dp rows do not fit, so
  * the grid is laid out at [HomeShortcutTileMinHeight] and scrolls.
@@ -60,8 +46,6 @@ private fun HomePreviewFrame(dark: Boolean = true, content: @Composable () -> Un
 @Composable
 private fun HomePreviewLayout(
     dark: Boolean = true,
-    track: PlayableTrack? = previewTrack,
-    isPlaying: Boolean = false,
     scrollGrid: Boolean = false,
 ) {
     HomePreviewFrame(dark) {
@@ -98,26 +82,16 @@ private fun HomePreviewLayout(
                         .weight(1f),
                 )
             }
-            if (track != null) {
-                Spacer(Modifier.height(20.dp))
-                HomeResumeBar(
-                    track = track,
-                    isPlaying = isPlaying,
-                    onPlayClick = {},
-                    onSkipClick = {},
-                    backdrop = null,
-                )
-            }
         }
     }
 }
 
-@Preview(name = "Home • dark • paused", widthDp = 362, heightDp = 640, showBackground = true, backgroundColor = 0xFF121212)
+@Preview(name = "Home • dark", widthDp = 362, heightDp = 640, showBackground = true, backgroundColor = 0xFF121212)
 @Composable
 private fun HomeDarkPreview() = HomePreviewLayout()
 
 @Preview(
-    name = "Home • light • paused",
+    name = "Home • light",
     widthDp = 362,
     heightDp = 640,
     uiMode = Configuration.UI_MODE_NIGHT_NO,
@@ -126,18 +100,6 @@ private fun HomeDarkPreview() = HomePreviewLayout()
 )
 @Composable
 private fun HomeLightPreview() = HomePreviewLayout(dark = false)
-
-@Preview(name = "Home • playing", widthDp = 362, heightDp = 640, showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-private fun HomePlayingPreview() = HomePreviewLayout(isPlaying = true)
-
-@Preview(name = "Home • two-line title", widthDp = 362, heightDp = 640, showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-private fun HomeLongTitlePreview() = HomePreviewLayout(track = previewLongTrack)
-
-@Preview(name = "Home • no last track", widthDp = 362, heightDp = 640, showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-private fun HomeNoTrackPreview() = HomePreviewLayout(track = null)
 
 @Preview(name = "Home • short screen (scrolling grid)", widthDp = 362, heightDp = 420, showBackground = true, backgroundColor = 0xFF121212)
 @Composable

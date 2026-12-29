@@ -49,7 +49,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
@@ -138,7 +137,6 @@ import com.lastwave.app.ui.player.LocalChromeCollapse
 import com.lastwave.app.ui.player.collapsedNavPill
 import com.lastwave.app.ui.player.collapsingNavBar
 import com.lastwave.app.ui.player.LocalMiniPlayerScrollClearance
-import com.lastwave.app.ui.playlist.PlaylistScreen
 import androidx.compose.foundation.shape.CornerBasedShape
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -200,7 +198,6 @@ class MainShellViewModel @Inject constructor(
 private enum class MainTab(val labelRes: Int) {
     FEED(com.lastwave.app.R.string.nav_feed),
     STATS(com.lastwave.app.R.string.nav_stats),
-    PLAYLISTS(com.lastwave.app.R.string.nav_playlists),
 }
 
 /** Shared with any screen hosted inside [MainShell] so their scrolling
@@ -248,7 +245,7 @@ fun MainShell(
     onOpenFriends: () -> Unit,
     onOpenFriendProfile: (username: String, displayName: String?, avatarUrl: String?) -> Unit = { _, _, _ -> },
     onOpenFeedPlaylist: (String) -> Unit,
-    onOpenPlaylist: (Long) -> Unit = {},
+    onOpenLibrary: () -> Unit = {},
     onOpenGenerator: () -> Unit = {},
     onOpenNewReleases: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
@@ -397,25 +394,15 @@ fun MainShell(
 
     Box(Modifier.fillMaxSize()) {
         val feedIndex = tabs.indexOf(MainTab.FEED)
-        // Composing Stats and Playlists on the launch frame (plus their own
-        // loads recomposing them) froze the Feed's first load for seconds on
-        // slower phones. Add them once the user leaves the Feed, then keep every
-        // tab: tab handlers set selectedTabIndex before scrolling, so the jump
-        // frame already composes all of them and a dock jump back to Feed never
-        // disposes and rebuilds it.
+        // Composing Stats on the launch frame (plus its own loads recomposing
+        // it) froze the Feed's first load for seconds on slower phones. Add it
+        // once the user leaves the Feed, then keep every tab: tab handlers set
+        // selectedTabIndex before scrolling, so the jump frame already composes
+        // all of them and a dock jump back to Feed never disposes and rebuilds
+        // it.
         var composeAllTabs by remember { mutableStateOf(false) }
         val allTabs = composeAllTabs || selectedTabIndex != feedIndex || pagerState.isScrollInProgress
         if (allTabs) LaunchedEffect(Unit) { composeAllTabs = true }
-        // "Libreria" on the Home tab opens the Playlists tab through the same
-        // state the dock drives: selectedTabIndex first, so the dock selection
-        // and the pager agree on the jump frame.
-        val openLibraryTab: () -> Unit = {
-            val libraryIndex = tabs.indexOf(MainTab.PLAYLISTS)
-            if (libraryIndex >= 0) {
-                selectedTabIndex = libraryIndex
-                scope.launch { pagerState.animateScrollToPage(libraryIndex) }
-            }
-        }
         HorizontalPager(
             state = pagerState,
             beyondViewportPageCount = if (allTabs) tabs.size - 1 else 0,
@@ -445,7 +432,7 @@ fun MainShell(
                             onOpenSettings = onOpenSettings,
                             onOpenSearch = onOpenSearch,
                             onOpenSearchQuery = onOpenSearchQuery,
-                            onOpenLibrary = openLibraryTab,
+                            onOpenLibrary = onOpenLibrary,
                             onOpenRadioFm = onOpenRadioFm,
                             onOpenPodcasts = onOpenPodcasts,
                             onOpenNewReleases = onOpenNewReleases,
@@ -460,11 +447,6 @@ fun MainShell(
                             onOpenListeningStats = onOpenListeningStats,
                             onOpenFriends = onOpenFriends,
                             onOpenDownloads = onOpenDownloads,
-                        )
-                        MainTab.PLAYLISTS -> PlaylistScreen(
-                            onOpenPlaylist = onOpenPlaylist,
-                            onOpenFeedPlaylist = onOpenFeedPlaylist,
-                            onOpenGenerator = onOpenGenerator,
                         )
                     }
                 }
@@ -907,7 +889,6 @@ private fun FloatingNavItem(
 private fun MainTab.icon(): ImageVector = when (this) {
     MainTab.FEED -> Icons.Filled.Home
     MainTab.STATS -> Icons.Filled.Leaderboard
-    MainTab.PLAYLISTS -> Icons.AutoMirrored.Filled.QueueMusic
 }
 
 @Composable

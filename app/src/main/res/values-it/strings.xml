@@ -1464,5 +1464,14 @@
     <string name="radio_fm_no_results">Nessuna stazione corrisponde alla ricerca.</string>
     <string name="radio_fm_favorite_add">Aggiungi alle stazioni preferite</string>
     <string name="radio_fm_favorite_remove">Rimuovi dalle stazioni preferite</string>
+
+    <!-- moods_screen.xml (default in values/moods_screen.xml): the tenth Home
+         tile and the screen it opens read the same title. -->
+    <string name="moods_title">Mood e generi</string>
+    <string name="moods_open_all">Sfoglia tutti i mood e i generi</string>
+    <string name="moods_load_failed">Impossibile caricare questa pagina. Riprova.</string>
+    <string name="moods_empty">Niente qui per ora. Riprova più tardi.</string>
+    <string name="moods_retry">Riprova</string>
+    <string name="moods_loading">Caricamento di mood e generi</string>
 </resources>
 

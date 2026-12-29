@@ -283,12 +283,12 @@ fun LastWaveNavHost(
             )
         }
 
-        // Post-login container: Material3 bottom nav with Home/Generate/
-        // Playlists as swipeable tabs. Settings, Search, and Discover are
-        // NOT tabs — they're pushed screens reached from Home's top app bar
-        // (profile icon / search icon / discover icon), on this same root
-        // nav controller, so they can pop back cleanly and (on log out /
-        // clear session) return all the way to Login.
+        // Post-login container: the bottom dock with Home and Statistiche as
+        // swipeable tabs. Settings, Search, Discover and the Library are NOT
+        // tabs — they're pushed screens reached from Home (top app bar, the
+        // "Libreria" shortcut tile, ...), on this same root nav controller, so
+        // they can pop back cleanly and (on log out / clear session) return all
+        // the way to Login.
         composable(Screen.MainShell.route) {
             MainShell(
                 onOpenSettings = {
@@ -308,8 +308,8 @@ fun LastWaveNavHost(
                 onOpenFriendProfile = { username, displayName, avatarUrl ->
                     navController.navigate(Screen.FriendProfile.createRoute(username, displayName, avatarUrl))
                 },
-                onOpenPlaylist = { playlistId ->
-                    navController.navigate(Screen.PlaylistDetail.createRoute(playlistId))
+                onOpenLibrary = {
+                    navController.navigate(Screen.Playlist.route) { launchSingleTop = true }
                 },
                 onOpenFeedPlaylist = { playlistId ->
                     navController.navigate(Screen.FeedPlaylistDetail.createRoute(playlistId))
@@ -343,6 +343,27 @@ fun LastWaveNavHost(
                     }
                 },
             )
+        }
+
+        // The Library (saved playlists) used to be the third tab of the dock.
+        // Now that the dock only carries Home and Statistiche it is a pushed
+        // screen opened by the "Libreria" shortcut tile of the Home, so the
+        // header grows a back arrow and the dock stays out of its way.
+        composable(Screen.Playlist.route) { backStackEntry ->
+            PredictiveBackScreen(onBack = { navController.safePopBackStack(backStackEntry) }) {
+                com.lastwave.app.ui.playlist.PlaylistScreen(
+                    onBack = { navController.safePopBackStack(backStackEntry) },
+                    onOpenPlaylist = { playlistId ->
+                        navController.navigate(Screen.PlaylistDetail.createRoute(playlistId))
+                    },
+                    onOpenFeedPlaylist = { playlistId ->
+                        navController.navigate(Screen.FeedPlaylistDetail.createRoute(playlistId))
+                    },
+                    onOpenGenerator = {
+                        navController.navigate(Screen.Create.route) { launchSingleTop = true }
+                    },
+                )
+            }
         }
 
         composable(Screen.Create.route) { backStackEntry ->
@@ -437,12 +458,13 @@ fun LastWaveNavHost(
                 GenresScreen(
                     onBack = { navController.safePopBackStack(backStackEntry) },
                     onNavigateToPlaylist = {
+                        // "Explore This Genre" saves a playlist and expects to see
+                        // it: drop the Genres screen and push the Library (the
+                        // saved-playlists screen, now a pushed route instead of a
+                        // dock tab). PlaylistScreen re-reads from Room on resume,
+                        // so the freshly saved playlist is already there.
                         navController.safePopBackStack(backStackEntry)
-                        // Playlist tab already re-reads on resume (PlaylistViewModel's
-                        // LifecycleResumeEffect), so popping back to MainShell is
-                        // sufficient — no separate "switch tab" signal is needed here
-                        // since MainShell always shows Playlists as one of its tabs
-                        // and the user lands back wherever they left MainShell.
+                        navController.navigate(Screen.Playlist.route) { launchSingleTop = true }
                     },
                 )
             }
