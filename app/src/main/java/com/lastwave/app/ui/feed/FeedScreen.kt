@@ -208,12 +208,20 @@ fun FeedScreen(
     onOpenPodcastShow: (String) -> Unit = {},
     onOpenYouTubeLogin: () -> Unit = {},
     onOpenRadioFm: () -> Unit = {},
+    // Non-null when the feed is hosted as a pushed screen (the "Podcast" tile
+    // of the Home grid): the header grows a back arrow and the back gesture
+    // pops the screen instead of dropping the chip selection.
+    onBack: (() -> Unit)? = null,
+    // False when the feed is hosted for a single chip (the Home grid's
+    // "Podcast" tile): the condition chips are not drawn, only that chip's
+    // content is shown.
+    showChipRow: Boolean = true,
     feedTapEvents: SharedFlow<Unit>? = null,
     viewModel: FeedViewModel = hiltViewModel(),
     artistAlbumNavigator: ArtistAlbumNavigator = hiltViewModel<ArtistAlbumNavBridgeFeed>().navigator,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    BackHandler(enabled = state.selectedChip != null) {
+    BackHandler(enabled = onBack == null && state.selectedChip != null) {
         viewModel.selectChip(null)
     }
     val discoveryTracks by viewModel.discoveryTracks.collectAsStateWithLifecycle()
@@ -1643,6 +1651,7 @@ fun FeedScreen(
             ) {
             ExpressiveHeader(
                 title = stringResource(R.string.feed_home),
+                onBack = onBack,
                 containerColor = if (isPodcastsActive) Color.Transparent else Color.Unspecified,
                 backdrop = if (useFeedGlass) feedBackdrop else null,
                 actions = {
@@ -1652,7 +1661,7 @@ fun FeedScreen(
                     }
                 },
             )
-            if (state.homeChips.isNotEmpty()) {
+            if (showChipRow && state.homeChips.isNotEmpty()) {
                 // Page-coloured strip so the feed scrolling under the glass
                 // never shows through around the chips (looks as before).
                 Box(

@@ -301,7 +301,9 @@ fun LastWaveNavHost(
                 onOpenDiscover = { navController.navigate(Screen.Discover.route) },
                 onOpenGenres = { navController.navigate(Screen.Genres.route) },
                 onOpenMoods = {
-                    navController.navigate(com.lastwave.app.ui.moods.MoodsRoutes.GROUPS)
+                    // The Home grid's "Mood e generi" tile: the entries of the old
+                    // chip row (minus "All" and Podcast) as a table of coloured tiles.
+                    navController.navigate(Screen.MoodChips.route)
                 },
                 onOpenListeningStats = { navController.navigate(Screen.ListeningStats.route) },
                 onOpenFriends = { navController.navigate(Screen.Friends.route) },
@@ -324,7 +326,9 @@ fun LastWaveNavHost(
                     navController.navigate(Screen.Downloads.route)
                 },
                 onOpenPodcasts = {
-                    navController.navigate(Screen.Podcasts.route)
+                    // The old Home's podcast sub-menu: the feed with the chip
+                    // row, already on the Podcasts chip.
+                    navController.navigate(Screen.FeedChip.createRoute("Podcasts"))
                 },
                 onOpenPodcastShow = { showId ->
                     navController.navigate(Screen.PodcastShow.createRoute(showId))
@@ -688,6 +692,78 @@ fun LastWaveNavHost(
                     onOpenShow = { showId ->
                         navController.navigate(Screen.PodcastShow.createRoute(showId))
                     },
+                )
+            }
+        }
+
+        // The Home grid's "Mood e generi" tile lands here: the entries of the old
+        // chip row (minus "All" and Podcast) as a full-bleed table of tiles, one
+        // colour each. Tapping a tile opens that chip the way the row did.
+        composable(Screen.MoodChips.route) { backStackEntry ->
+            PredictiveBackScreen(onBack = { navController.safePopBackStack(backStackEntry) }) {
+                com.lastwave.app.ui.feed.MoodChipsScreen(
+                    onBack = { navController.safePopBackStack(backStackEntry) },
+                    onOpenChip = { chip ->
+                        navController.navigate(
+                            Screen.FeedChip.createRoute(chip.title, chip.params.orEmpty()),
+                        )
+                    },
+                )
+            }
+        }
+
+        // The Home grid's "Podcast" tile lands here: the old Home feed opened on
+        // the Podcasts chip with the chip row hidden, so the podcast sub-menu
+        // works exactly as it did before the grid replaced the feed. The back
+        // arrow and the back gesture return to the grid.
+        composable(
+            route = Screen.FeedChip.route,
+            arguments = listOf(
+                androidx.navigation.navArgument("chip") {
+                    type = androidx.navigation.NavType.StringType
+                },
+                androidx.navigation.navArgument("params") {
+                    type = androidx.navigation.NavType.StringType
+                    defaultValue = ""
+                },
+            ),
+        ) { backStackEntry ->
+            val chip = backStackEntry.arguments?.getString("chip").orEmpty().ifBlank { "Podcasts" }
+            val chipParams = backStackEntry.arguments?.getString("params").orEmpty()
+            PredictiveBackScreen(onBack = { navController.safePopBackStack(backStackEntry) }) {
+                com.lastwave.app.ui.feed.FeedChipScreen(
+                    chipTitle = chip,
+                    chipParams = chipParams,
+                    onBack = { navController.safePopBackStack(backStackEntry) },
+                    onOpenSettings = {
+                        navController.navigate(Screen.Settings.route) { launchSingleTop = true }
+                    },
+                    onOpenSearch = { navController.navigate(Screen.Search.createRoute()) },
+                    onOpenDiscover = { navController.navigate(Screen.Discover.route) },
+                    onOpenGenres = { navController.navigate(Screen.Genres.route) },
+                    onOpenFeedPlaylist = { playlistId ->
+                        navController.navigate(Screen.FeedPlaylistDetail.createRoute(playlistId))
+                    },
+                    onOpenPlaylist = { playlistId ->
+                        navController.navigate(Screen.PlaylistDetail.createRoute(playlistId))
+                    },
+                    onOpenGenerator = {
+                        navController.navigate(Screen.Create.route) { launchSingleTop = true }
+                    },
+                    onOpenFriends = { navController.navigate(Screen.Friends.route) },
+                    onOpenDownloads = { navController.navigate(Screen.Downloads.route) },
+                    onOpenFriendProfile = { username, displayName, avatarUrl ->
+                        navController.navigate(
+                            Screen.FriendProfile.createRoute(username, displayName, avatarUrl),
+                        )
+                    },
+                    onOpenNewReleases = { navController.navigate(Screen.NewReleases.route) },
+                    onOpenPodcasts = { navController.navigate(Screen.Podcasts.route) },
+                    onOpenPodcastShow = { showId ->
+                        navController.navigate(Screen.PodcastShow.createRoute(showId))
+                    },
+                    onOpenYouTubeLogin = { navController.navigate(Screen.YouTubeLogin.route) },
+                    onOpenRadioFm = { navController.navigate(Screen.RadioFm.route) },
                 )
             }
         }

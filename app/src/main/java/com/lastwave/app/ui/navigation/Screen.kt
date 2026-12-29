@@ -45,6 +45,20 @@ sealed class Screen(val route: String) {
     data object ExternalPlaylistImport : Screen("external_playlist_import")
     data object NewReleases : Screen("new_releases")
     data object Podcasts : Screen("podcasts")
+
+    // The Home grid's "Mood e generi" tile: the entries of the old chip row (minus
+    // "All" and Podcast) as a table of coloured tiles.
+    data object MoodChips : Screen("mood_chips")
+
+    // The pre-grid Home feed opened straight on one YouTube Music condition chip
+    // with the chip row hidden (the Home grid's "Podcast" tile opens the Podcasts
+    // sub-menu, the "Mood e generi" tile goes through MoodChips). [params] is the
+    // chip's own params, so the chip can still be selected when the row YouTube
+    // Music lists no longer carries that title.
+    data object FeedChip : Screen("feed_chip/{chip}?params={params}") {
+        fun createRoute(chip: String, params: String = "") =
+            "feed_chip/${encodeArg(chip)}?params=${encodeArg(params)}"
+    }
     data object RadioFm : Screen("radio_fm")
     data object PodcastShow : Screen("podcast_show/{showId}") {
         fun createRoute(showId: String) = "podcast_show/${encodeArg(showId)}"

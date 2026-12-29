@@ -95,10 +95,12 @@ import java.util.Locale
  *
  *  - account button → Settings; search field → Search (typed text is handed
  *    over as the query, the mic reuses the system recognizer like Search does);
- *  - Libreria → Playlists tab; Radio FM, Podcast, Nuove uscite, Generi, Moods
- *    & genres and Ascoltati di recente → the same routes the old feed tiles
- *    opened (Moods & genres is the `moods_and_genres` screen, the same one the
- *    mood mosaic of the old feed opened);
+ *  - Libreria → Playlists tab; Radio FM, Nuove uscite, Generi e Ascoltati di
+ *    recente → the same routes the old feed tiles opened;
+ *  - Moods & genres → the old chip row's entries (minus All and Podcast) as a
+ *    table of differently coloured tiles, each one opening its chip;
+ *  - Podcast → the old Home feed opened on the Podcasts chip, chip row hidden:
+ *    the podcast sub-menu the chip used to open;
  *  - Creato per te → the user's My Mix playlist when there is one, otherwise
  *    the infinite radio; Di tendenza → the charts queue from the top; Infinity
  *    → the infinite radio (same actions the old "My Mix" tile had).

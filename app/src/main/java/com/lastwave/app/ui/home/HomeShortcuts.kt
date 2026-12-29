@@ -145,8 +145,9 @@ internal fun rememberHomeShortcuts(): List<HomeShortcut> {
             ),
             // Tenth tile. It is alone on its row, so the grid stretches it over
             // the whole width (see `wide` in HomeShortcutTile). Icon and label
-            // are the ones of the screen it opens (MoodsScreen), so tile and
-            // page title read the same in every language.
+            // are the ones of the screen it opens (the moods table of
+            // MoodChipsScreen, which titles itself with the same string), so
+            // tile and page title read the same in every language.
             HomeShortcut(
                 label = R.string.moods_title,
                 icon = Icons.Filled.Mood,
