@@ -413,6 +413,92 @@ class FeedViewModelChipsAndPaginationTest {
     }
 
     @Test
+    fun openChip_staysOnTheChipWhenTheFeedAnswersAfterIt() {
+        val chip = HomeChip(title = "Podcasts", params = "ggMPOg1mZWVkX3BvZGNhc3Rz")
+        val chipShelf = createShelf("Show consigliati", "show_vid_1")
+        val pendingFeed = CompletableDeferred<FeedData>()
+        coEvery { innerTube.fetchHomeChip(chip) } returns HomePage(shelves = listOf(chipShelf))
+        coEvery { feedRepository.getCachedFeed(any(), any()) } returns null
+        coEvery { feedRepository.loadFeed(any(), any()) } coAnswers { pendingFeed.await() }
+
+        // The Home grid's "Podcast" tile asks for its chip before the feed has
+        // answered: the chip must be requested once and must not be dropped by
+        // the feed load that lands afterwards.
+        val vm = createViewModel()
+        vm.openChip(chip)
+        waitFor { !vm.uiState.value.isChipLoading }
+        assertThat(vm.uiState.value.selectedChip).isEqualTo(chip)
+        assertThat(vm.uiState.value.chipShelves).containsExactly(chipShelf)
+
+        pendingFeed.complete(FeedData(nativeShelves = listOf(createShelf("Home", "home_vid"))))
+        waitFor { !vm.uiState.value.isFeedUpdating }
+
+        assertThat(vm.uiState.value.selectedChip).isEqualTo(chip)
+        assertThat(vm.uiState.value.chipShelves).containsExactly(chipShelf)
+        coVerify(exactly = 1) { innerTube.fetchHomeChip(chip) }
+    }
+
+    @Test
+    fun openChip_comesBackAfterTheConnectionStateReset() {
+        val chip = HomeChip(title = "Podcasts", params = "ggMPOg1mZWVkX3BvZGNhc3Rz")
+        val chipShelf = createShelf("Show consigliati", "show_vid_2")
+        val connection = CompletableDeferred<YtConnection>()
+        coEvery { ytAuth.awaitLoadedConnection() } coAnswers { connection.await() }
+        coEvery { innerTube.fetchHomeChip(chip) } returns HomePage(shelves = listOf(chipShelf))
+        coEvery { feedRepository.loadFeed(any(), any()) } returns FeedData()
+
+        val vm = createViewModel()
+        vm.openChip(chip)
+        waitFor { !vm.uiState.value.isChipLoading }
+
+        // The connection answering rebuilds FeedUiState from scratch, which
+        // drops the selection: the pinned chip has to be put back.
+        connection.complete(YtConnection())
+        waitFor { vm.uiState.value.selectedChip == chip && !vm.uiState.value.isChipLoading }
+
+        assertThat(vm.uiState.value.selectedChip).isEqualTo(chip)
+        assertThat(vm.uiState.value.chipShelves).containsExactly(chipShelf)
+    }
+
+    @Test
+    fun refreshKeepsThePinnedChipOfASingleChipPage() {
+        val chip = HomeChip(title = "Podcasts", params = "ggMPOg1mZWVkX3BvZGNhc3Rz")
+        val chipShelf = createShelf("Show consigliati", "show_vid_3")
+        coEvery { innerTube.fetchHomeChip(chip) } returns HomePage(shelves = listOf(chipShelf))
+        coEvery { feedRepository.getCachedFeed(any(), any()) } returns
+            FeedData(nativeShelves = listOf(createShelf("Cached", "cached_vid")))
+        coEvery { feedRepository.loadFeed(any(), any()) } returns
+            FeedData(nativeShelves = listOf(createShelf("Fresh", "fresh_vid")))
+
+        val vm = createViewModel()
+        vm.openChip(chip)
+        waitFor { !vm.uiState.value.isChipLoading }
+
+        vm.refresh()
+
+        assertThat(vm.uiState.value.selectedChip).isEqualTo(chip)
+        assertThat(vm.uiState.value.chipShelves).containsExactly(chipShelf)
+    }
+
+    @Test
+    fun refreshStillClearsAChipSelectedFromTheRow() {
+        val chip = HomeChip(title = "Focus", params = "focus_params_1")
+        coEvery { innerTube.fetchHomeChip(chip) } returns
+            HomePage(shelves = listOf(createShelf("Focus", "focus_vid")))
+        coEvery { feedRepository.loadFeed(any(), any()) } returns FeedData()
+
+        val vm = createViewModel()
+        vm.selectChip(chip)
+        waitFor { !vm.uiState.value.isChipLoading }
+        assertThat(vm.uiState.value.selectedChip).isEqualTo(chip)
+
+        vm.refresh()
+
+        assertThat(vm.uiState.value.selectedChip).isNull()
+        assertThat(vm.uiState.value.chipShelves).isEmpty()
+    }
+
+    @Test
     fun loadMoreHomeShelves_appendsNewShelves_andUpdatesContinuationToken() {
         val page1Shelf = createShelf("Page 1 Shelf", "p1_vid")
         val page2Shelf = createShelf("Page 2 Shelf", "p2_vid")

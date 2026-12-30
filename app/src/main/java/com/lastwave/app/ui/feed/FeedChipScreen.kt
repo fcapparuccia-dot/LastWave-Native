@@ -20,11 +20,15 @@ import com.lastwave.app.data.music.podcastHomeChip
  * content is shown — the same shelves and podcast hero tapping the chip used
  * to show, without the All/Podcast/Attività fisica row.
  *
- * [chipTitle] is selected as soon as the feed has answered (see [resolveHomeChip];
- * [chipParams] is the chip's own params, passed by the "Mood e generi" table so
- * the chip is still found when the row no longer lists that title), and the
- * back arrow (or the back gesture, since [FeedScreen] is hosted with `onBack`)
- * returns to the previous screen instead of only dropping the chip.
+ * [chipTitle] is selected on the first composition — from the chip row's own
+ * chips when the feed already has them and from [fallbackHomeChip] when it has
+ * not, so the chip's page starts loading at once instead of the old Home being
+ * on screen while the feed answers (see [resolveHomeChip]; [chipParams] is the
+ * chip's own params, passed by the "Mood e generi" table so the chip is still
+ * found when the row no longer lists that title). [FeedViewModel.openChip] pins
+ * the chip, so the feed load that follows cannot drop it. The back arrow (or the
+ * back gesture, since [FeedScreen] is hosted with `onBack`) returns to the
+ * previous screen instead of only dropping the chip.
  */
 @Composable
 fun FeedChipScreen(
@@ -49,15 +53,19 @@ fun FeedChipScreen(
     viewModel: FeedViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // The chip row only exists once YouTube Music answered the home request, so
-    // the selection has to wait for it. It is applied once and never again:
-    // otherwise tapping "All" (or any other chip) would be undone immediately.
-    var chipApplied by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(chipTitle, chipParams, state.homeChips, state.isLoading, state.isFeedUpdating) {
-        if (chipApplied || state.isLoading || state.isFeedUpdating) return@LaunchedEffect
+    // The chip is asked for on the first composition: from the chip row's own
+    // chips when the feed already has them (the cached feed answers before the
+    // page is drawn) and from the podcast fallback when it has not. Waiting for
+    // the home feed to answer first — which is what this did — left the old Home
+    // on screen for the seconds that request takes, which is the flash the Home
+    // grid's "Podcast" tile had. The chip is pinned in the ViewModel, so the feed
+    // load that answers afterwards cannot drop it.
+    var chipRequested by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(chipTitle, chipParams, state.homeChips) {
+        if (chipRequested) return@LaunchedEffect
         val chip = resolveHomeChip(chipTitle, state.homeChips, chipParams) ?: return@LaunchedEffect
-        chipApplied = true
-        viewModel.onHomeChipSelected(chip)
+        chipRequested = true
+        viewModel.openChip(chip)
     }
 
     FeedScreen(

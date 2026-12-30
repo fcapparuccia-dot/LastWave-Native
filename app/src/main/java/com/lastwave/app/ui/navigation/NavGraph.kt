@@ -328,8 +328,10 @@ fun LastWaveNavHost(
                     navController.navigate(Screen.Downloads.route)
                 },
                 onOpenPodcasts = {
-                    // The old Home's podcast sub-menu: the feed with the chip
-                    // row, already on the Podcasts chip.
+                    // The podcast sub-menu of the old Home, without passing
+                    // through it: the feed hosted for the Podcasts chip alone
+                    // (chip row hidden), which FeedChipScreen puts on that chip
+                    // from its first frame.
                     navController.navigate(Screen.FeedChip.createRoute("Podcasts"))
                 },
                 onOpenPodcastShow = { showId ->

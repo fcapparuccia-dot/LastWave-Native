@@ -166,6 +166,15 @@ class FeedViewModel @Inject constructor(
     private var chipJob: Job? = null
     private var loadMoreJob: Job? = null
     private var requestGeneration: Long = 0L
+    // The chip request counts on its own: every feed load bumps
+    // requestGeneration, and the Home grid's "Podcast" tile asks for its chip
+    // while the feed is still loading, so sharing the counter dropped the chip's
+    // shelves and left the page on a spinner that never resolved.
+    private var chipGeneration: Long = 0L
+    // Chip of a page hosted for that chip alone (the Home grid's "Podcast"
+    // tile): it has to be on screen from the first frame and to survive the
+    // feed loads that clear FeedUiState.selectedChip.
+    private var pinnedChip: HomeChip? = null
     private var lastLoadedMillis: Long = 0L
 
     init {
@@ -196,6 +205,11 @@ class FeedViewModel @Inject constructor(
                     lastCompletedFeed = cached,
                     defaultContinuationToken = cached?.homeContinuationToken,
                 )
+                // The reset above drops the chip a single-chip page pinned before
+                // the connection answered (the Home grid's "Podcast" tile): put it
+                // back before the feed load, so the page never falls to the Home
+                // feed even for the moment the connection takes to come up.
+                reopenPinnedChip()
                 loadFeed()
             }
         }
@@ -274,11 +288,21 @@ class FeedViewModel @Inject constructor(
 
     private fun fetchFeed(refreshing: Boolean) {
         feedJob?.cancel()
-        chipJob?.cancel()
+        // The pinned chip of a single-chip page is left alone: its request has
+        // its own generation (chipGeneration) and bails out by itself when the
+        // chip is no longer selected, so a feed load answering while the page's
+        // chip is still on its way cannot leave isChipLoading stuck.
+        if (pinnedChip == null) chipJob?.cancel()
         loadMoreJob?.cancel()
         requestGeneration++
         feedJob = viewModelScope.launch {
             val self = coroutineContext[Job]
+            // A refresh drops the chip selection, because the chip row's chips
+            // are replaced with the shelves they came from. The pinned chip of a
+            // page hosted for that chip alone (the Home grid's "Podcast" tile)
+            // stays: the page has no Home feed to fall back to, so it keeps its
+            // chip and its shelves on screen while the feed reloads under it.
+            val keepChip = !refreshing || pinnedChip != null
             _uiState.update {
                 it.copy(
                     isLoading = it.isLoading || (!refreshing && !it.feedData.hasContent),
@@ -286,13 +310,13 @@ class FeedViewModel @Inject constructor(
                     isRefreshing = refreshing,
                     isRefreshIndicatorVisible = refreshing,
                     error = null,
-                    selectedChip = if (refreshing) null else it.selectedChip,
-                    isChipLoading = if (refreshing) false else it.isChipLoading,
+                    selectedChip = if (keepChip) it.selectedChip else null,
+                    isChipLoading = if (keepChip) it.isChipLoading else false,
                     isLoadingMore = if (refreshing) false else it.isLoadingMore,
-                    chipShelves = if (refreshing) emptyList() else it.chipShelves,
-                    chipContinuationToken = if (refreshing) null else it.chipContinuationToken,
+                    chipShelves = if (keepChip) it.chipShelves else emptyList(),
+                    chipContinuationToken = if (keepChip) it.chipContinuationToken else null,
                     defaultContinuationToken = if (refreshing) null else it.defaultContinuationToken,
-                    chipBackgroundUrl = if (refreshing) null else it.chipBackgroundUrl,
+                    chipBackgroundUrl = if (keepChip) it.chipBackgroundUrl else null,
                 )
             }
             try {
@@ -355,6 +379,7 @@ class FeedViewModel @Inject constructor(
                 // may clear it, so a newer feed job's flags are never reset.
                 if (feedJob === self) {
                     _uiState.update { it.copy(isFeedUpdating = false, isRefreshing = false, isRefreshIndicatorVisible = false) }
+                    reopenPinnedChip()
                 }
             }
         }
@@ -372,23 +397,70 @@ class FeedViewModel @Inject constructor(
 
     fun selectChip(chip: HomeChip?) {
         val currentSelected = _uiState.value.selectedChip
-        chipJob?.cancel()
-        loadMoreJob?.cancel()
-        val currentGen = ++requestGeneration
-        if (chip == null || chip == currentSelected) {
-            _uiState.update {
-                it.copy(
-                    selectedChip = null,
-                    isChipLoading = false,
-                    isLoadingMore = false,
-                    chipShelves = emptyList(),
-                    chipContinuationToken = null,
-                    chipBackgroundUrl = null,
-                )
-            }
+        // Tapping a chip in the row takes the page over from a single-chip host:
+        // whatever that page had pinned is no longer what is being asked for.
+        pinnedChip = null
+        if (chip != null && chip != currentSelected) {
+            loadChipPage(chip)
             return
         }
+        chipJob?.cancel()
+        loadMoreJob?.cancel()
+        requestGeneration++
+        chipGeneration++
+        _uiState.update {
+            it.copy(
+                selectedChip = null,
+                isChipLoading = false,
+                isLoadingMore = false,
+                chipShelves = emptyList(),
+                chipContinuationToken = null,
+                chipBackgroundUrl = null,
+            )
+        }
+    }
 
+    /**
+     * Opens [chip] on a page that exists for that chip alone (the Home grid's
+     * "Podcast" tile).
+     *
+     * [selectChip] toggles the chip off when it is already the selected one, the
+     * way tapping it in the chip row does; this never does, because the page
+     * asks for its chip again whenever it is composed from scratch (a rotation,
+     * the chip row finally answering) and the chip has to stay. The chip is
+     * pinned as well, so the feed loads that follow — the refresh that clears
+     * the selection of a chip-row chip included — cannot drop it and leave the
+     * page showing the Home feed instead of its chip.
+     */
+    fun openChip(chip: HomeChip) {
+        pinnedChip = chip
+        val state = _uiState.value
+        if (state.selectedChip == chip && (state.isChipLoading || state.chipShelves.isNotEmpty())) return
+        loadChipPage(chip)
+    }
+
+    /**
+     * Puts the pinned chip back after a feed load that dropped it (the state
+     * reset of a new connection or session, an explicit deselect). Runs after
+     * every feed load and does nothing while the chip is still the selected one.
+     */
+    private fun reopenPinnedChip() {
+        val chip = pinnedChip ?: return
+        if (_uiState.value.selectedChip == chip) return
+        loadChipPage(chip)
+    }
+
+    /**
+     * Requests [chip]'s page and shows it. The request is counted on
+     * [chipGeneration] instead of [requestGeneration], which every feed load
+     * bumps: a single-chip page asks for its chip before the feed has answered,
+     * and the feed's own counter dropped the shelves that came back.
+     */
+    private fun loadChipPage(chip: HomeChip) {
+        chipJob?.cancel()
+        loadMoreJob?.cancel()
+        requestGeneration++
+        val currentGen = ++chipGeneration
         _uiState.update {
             it.copy(
                 selectedChip = chip,
@@ -405,7 +477,7 @@ class FeedViewModel @Inject constructor(
             try {
                 val page = innerTube.fetchHomeChip(chip)
                 ensureActive()
-                if (requestGeneration != currentGen || _uiState.value.selectedChip != chip) return@launch
+                if (chipGeneration != currentGen || _uiState.value.selectedChip != chip) return@launch
                 _uiState.update {
                     it.copy(
                         isChipLoading = false,
@@ -418,7 +490,11 @@ class FeedViewModel @Inject constructor(
                 throw cancellation
             } catch (_: Exception) {
                 ensureActive()
-                if (requestGeneration == currentGen) {
+                if (chipGeneration == currentGen) {
+                    // Nothing left to show for the chip: the page falls back to
+                    // the feed's error state, and the pin goes with it so the
+                    // next feed load does not retry the failed page forever.
+                    if (pinnedChip == chip) pinnedChip = null
                     _uiState.update {
                         it.copy(
                             selectedChip = null,
