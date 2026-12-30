@@ -154,9 +154,10 @@ import com.lastwave.app.data.local.HomeSection
 import com.lastwave.app.data.local.DEFAULT_SECTION_ORDER
 import com.lastwave.app.data.model.FriendEntry
 import com.lastwave.app.data.model.RecentTrack
-import com.lastwave.app.data.music.YouTubeMusicTrack
-import com.lastwave.app.data.music.HomeChip
 import com.lastwave.app.data.music.HomeShelf
+import com.lastwave.app.data.music.YouTubeMusicTrack
+import com.lastwave.app.data.music.isPodcastChip
+import com.lastwave.app.data.music.podcastHomeChip
 import com.lastwave.app.playback.PlayableTrack
 import com.lastwave.app.ui.common.ArtworkImage
 import com.lastwave.app.ui.common.ExpressiveHeader
@@ -337,7 +338,9 @@ fun FeedScreen(
             if (result == SnackbarResult.ActionPerformed) viewModel.refresh()
         }
     }
-    val isPodcastsActive = state.selectedChip?.title.equals("Podcasts", ignoreCase = true)
+    // Any spelling of the chip YouTube Music lists ("Podcast" / "Podcasts") and
+    // the chip's own params are the podcast chip, so the hero opens under both.
+    val isPodcastsActive = isPodcastChip(state.selectedChip)
     val podcastHeroScrollOffset by remember(listState) {
         derivedStateOf {
             val firstItem = listState.layoutInfo.visibleItemsInfo.firstOrNull()
@@ -1505,8 +1508,8 @@ fun FeedScreen(
                                                     ?.takeIf { it.isNotBlank() }
                                                     ?: stringResource(R.string.podcasts_title),
                                                 onActionClick = {
-                                                    val chip = state.homeChips.firstOrNull { it.title.equals("Podcasts", ignoreCase = true) }
-                                                        ?: HomeChip(title = "Podcasts", params = "ggMPOg1mZWVkX3BvZGNhc3Rz")
+                                                    val chip = state.homeChips.firstOrNull { isPodcastChip(it) }
+                                                        ?: podcastHomeChip()
                                                     viewModel.onHomeChipSelected(chip)
                                                 },
                                                 onLongClick = { sectionMenuTarget = "podcast_shelf" to "Podcasts" },

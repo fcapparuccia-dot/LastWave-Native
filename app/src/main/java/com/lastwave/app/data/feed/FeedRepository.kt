@@ -21,6 +21,8 @@ import com.lastwave.app.data.music.HomeShelf
 import com.lastwave.app.data.music.HomeShelfItem
 import com.lastwave.app.data.music.YouTubeMusicTrack
 import com.lastwave.app.data.music.YouTubePlaylistSummary
+import com.lastwave.app.data.music.isPodcastChip
+import com.lastwave.app.data.music.podcastHomeChip
 import com.lastwave.app.data.podcast.PodcastRepository
 import com.lastwave.app.data.podcast.PodcastShelf
 import com.lastwave.app.data.podcast.PodcastShow
@@ -178,8 +180,8 @@ class FeedRepository @Inject constructor(
             if (!podcastsEnabled) return@async null
             runCatching {
                 val homePage = homePageDef.await()
-                val podcastChip = homePage.chips.firstOrNull { it.title.equals("Podcasts", ignoreCase = true) }
-                    ?: HomeChip(title = "Podcasts", params = "ggMPOg1mZWVkX3BvZGNhc3Rz")
+                val podcastChip = homePage.chips.firstOrNull { isPodcastChip(it) }
+                    ?: podcastHomeChip()
                 val chipPage = innerTube.fetchHomeChip(podcastChip)
                 val showsShelf = chipPage.shelves.firstOrNull { shelf ->
                     shelf.items.any { it is HomeShelfItem.PodcastShow }

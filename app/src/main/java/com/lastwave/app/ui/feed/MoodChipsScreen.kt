@@ -32,6 +32,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lastwave.app.R
 import com.lastwave.app.data.music.HomeChip
+import com.lastwave.app.data.music.isPodcastChip
 import com.lastwave.app.ui.common.ExpressiveHeader
 import com.lastwave.app.ui.common.GlassHeaderLayout
 import com.lastwave.app.ui.common.safeDrawingBottomPadding
@@ -154,10 +155,12 @@ private fun MoodChipTile(
 }
 
 /**
- * Titles the table leaves out: "All" is the row's own button, not a chip, and
- * Podcast has the tile of its own (the tile opens the podcast sub-menu).
+ * The title the table leaves out besides the podcast chip: "All" is the row's
+ * own button, not a chip. Podcast has the tile of its own (the tile opens the
+ * podcast sub-menu instead), so [isPodcastChip] drops it under either spelling
+ * YouTube Music uses and whatever params it carries.
  */
-private val excludedChipTitles = listOf("all", "podcast", "podcasts")
+private const val ALL_CHIP_TITLE = "All"
 
 /**
  * The chips the table shows, in the order YouTube Music lists them: blanks and
@@ -167,7 +170,9 @@ private val excludedChipTitles = listOf("all", "podcast", "podcasts")
 internal fun moodChips(chips: List<HomeChip>): List<HomeChip> = chips
     .filter { chip ->
         val title = chip.title.trim()
-        title.isNotEmpty() && excludedChipTitles.none { it.equals(title, ignoreCase = true) }
+        title.isNotEmpty() &&
+            !title.equals(ALL_CHIP_TITLE, ignoreCase = true) &&
+            !isPodcastChip(chip)
     }
     .distinctBy { it.title.trim().lowercase() }
 
