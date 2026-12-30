@@ -216,12 +216,17 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The three selectable-colour aliases below keep the icon names they
+             had before the 5.5.0 artwork (Desktop/White/Black) on purpose: a
+             removed <activity-alias> orphans the home-screen entry that still
+             points at it, so red, green and yellow took over the existing
+             aliases instead of getting new ones (see AppIcon). -->
         <activity-alias
             android:name=".MainActivityDesktop"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_desktop"
-            android:roundIcon="@mipmap/ic_launcher_round_desktop"
+            android:icon="@mipmap/ic_launcher_red"
+            android:roundIcon="@mipmap/ic_launcher_round_red"
             android:label="@string/app_name"
             android:targetActivity=".MainShellActivity">
             <intent-filter>
@@ -234,8 +239,8 @@
             android:name=".MainActivityWhite"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_white"
-            android:roundIcon="@mipmap/ic_launcher_round_white"
+            android:icon="@mipmap/ic_launcher_green"
+            android:roundIcon="@mipmap/ic_launcher_round_green"
             android:label="@string/app_name"
             android:targetActivity=".MainShellActivity">
             <intent-filter>
@@ -248,8 +253,8 @@
             android:name=".MainActivityBlack"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_black"
-            android:roundIcon="@mipmap/ic_launcher_round_black"
+            android:icon="@mipmap/ic_launcher_yellow"
+            android:roundIcon="@mipmap/ic_launcher_round_yellow"
             android:label="@string/app_name"
             android:targetActivity=".MainShellActivity">
             <intent-filter>

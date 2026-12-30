@@ -51,6 +51,8 @@ Default unchanged (`com.lastwave.app`, or `com.tencent.qqmusic` with `-PvivoOrig
 
 `app/src/main/res/values/colors.xml` still has the lime `#FFC9FB00`, so release stays lime. In debug every adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_round.xml`) picks up the blue background, and with it the launcher, App Info, the notification artwork fallback and Android Auto. Revert = delete the file.
 
+> **5.5.0 update (new LW artwork).** The adaptive-icon background is no longer a colour: it is `drawable/ic_launcher_background`, a vector holding the artwork's obsidian gradient, and the flat colour the in-app previews paint behind `ic_launcher_logo*` (app-icon picker swatch, About card, launch gate) is `@color/ic_launcher_field`. The debug override is therefore two files: `src/debug/res/drawable/ic_launcher_background.xml` (blue gradient) and `src/debug/res/values/colors.xml` (`ic_launcher_field` = `#FF2979FF`). Everything else on this page still holds; the colour rows in the verification table above describe that session's state.
+
 ## 2. Building and installing
 
 Toolchain: JDK 17 `C:\Users\fcapp\tools\jdk\jdk-17.0.21+9`, SDK `C:\Users\fcapp\Android\Sdk` (build-tools 37.x `aapt2`), artifact at `C:\Users\fcapp\lastwave-build\app\outputs\apk\debug\app-debug.apk`.

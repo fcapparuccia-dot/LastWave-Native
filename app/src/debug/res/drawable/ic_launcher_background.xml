@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!--
+         Debug-build override of the release ic_launcher_background: the same
+         obsidian gradient pushed towards blue (#123A8C -> #0B2358 -> #06122E),
+         so a debug install sitting side by side with the release app reads as
+         a blue icon on the launcher, in the app switcher, in App Info and on
+         the Android 12+ splash. Revert = delete this file.
+    -->
+    <path
+        android:pathData="M0,0 L1024,0 L1024,1024 L0,1024 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="1024" android:endY="1024">
+                <item android:color="#FF123A8C" android:offset="0" />
+                <item android:color="#FF0B2358" android:offset="0.5" />
+                <item android:color="#FF06122E" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

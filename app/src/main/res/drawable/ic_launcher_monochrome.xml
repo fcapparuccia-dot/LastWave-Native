@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!--
+         Monochrome layer for Android 13+ themed icons: the LW mark alone,
+         same 88% safe-zone scale as ic_launcher_foreground*.xml.
+    -->
+    <path
+        android:pathData="M356.24,307.84 L435.44,307.84 L365.04,607.04 L475.04,607.04 L453.04,677.44 L259.44,677.44 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M426.64,576.24 Q488.24,391.44 554.24,514.64 L607.04,620.24 L681.84,409.04 L765.44,409.04 L637.84,717.04 C624.64,743.44 585.04,743.44 571.84,717.04 L514.64,602.64 L453.04,677.44 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

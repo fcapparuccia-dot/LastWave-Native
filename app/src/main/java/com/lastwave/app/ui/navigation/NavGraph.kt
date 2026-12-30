@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -29,6 +30,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lastwave.app.data.model.AuthState
+import com.lastwave.app.R
 import com.lastwave.app.ui.auth.AuthViewModel
 import com.lastwave.app.ui.auth.LoginScreen
 import com.lastwave.app.ui.settings.SettingsScreen
@@ -899,9 +901,13 @@ fun LastWaveNavHost(
 private fun LaunchGate() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Same construction as the launcher icon: the obsidian field behind
+            // the foreground layer, in the 20dp corner radius of the source
+            // artwork's frame (200 of 896), so the gate matches the icon on the
+            // home screen instead of showing the mark on a theme-coloured tile.
             Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = RoundedCornerShape(20.dp),
+                color = colorResource(R.color.ic_launcher_field),
                 tonalElevation = 6.dp,
                 shadowElevation = 10.dp,
                 modifier = Modifier.size(88.dp),

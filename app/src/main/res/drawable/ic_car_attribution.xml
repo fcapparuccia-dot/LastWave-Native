@@ -2,18 +2,16 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!--
+         Android Auto browse-tree attribution icon: the LW mark in white,
+         because the car tints this drawable itself.
+    -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12.92,36.47 A5.99,5.99 0 0 1 24.89,36.47 L24.89,78.39 A5.99,5.99 0 0 1 12.92,78.39 Z" />
+        android:pathData="M240.15,138.69 L377.99,138.69 L255.47,659.41 L446.91,659.41 L408.62,781.94 L71.68,781.94 Z"
+        android:fillColor="#FFFFFFFF" />
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M36.86,16.58 A6.14,6.14 0 0 1 49.15,16.58 L49.15,92.58 A6.14,6.14 0 0 1 36.86,92.58 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M60.54,23.12 A6.25,6.25 0 0 1 73.04,23.12 L73.04,84.82 A6.25,6.25 0 0 1 60.54,84.82 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M80.74,33.72 A6.72,6.72 0 0 1 94.18,33.72 L94.18,74.17 A6.72,6.72 0 0 1 80.74,74.17 Z" />
+        android:pathData="M362.67,605.81 Q469.88,284.18 584.75,498.6 L676.64,682.38 L806.82,314.81 L952.32,314.81 L730.25,850.85 C707.27,896.8 638.35,896.8 615.38,850.85 L515.83,651.75 L408.62,781.94 Z"
+        android:fillColor="#FFFFFFFF" />
 </vector>

@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Debug builds only: same mark on a blue field, so a debug install sitting
-         side by side with the release app is tellable apart on the launcher,
-         in the app switcher and on the splash screen (all three render
-         @mipmap/ic_launcher, whose background layer is this color). -->
-    <color name="ic_launcher_background">#FF2979FF</color>
+    <!-- Debug builds only: the same LW mark on a blue field, so a debug install
+         sitting side by side with the release app is tellable apart on the
+         launcher, in the app switcher and on the splash screen (all three
+         render @mipmap/ic_launcher, whose background layer is the debug copy
+         of drawable/ic_launcher_background in src/debug/res/drawable). This
+         color is the flat field the in-app previews paint behind the mark;
+         it keeps the blue of the old debug field. -->
+    <color name="ic_launcher_field">#FF2979FF</color>
 </resources>
+

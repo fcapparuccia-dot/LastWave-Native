@@ -1211,7 +1211,7 @@ fun SettingsScreen(
                                 isHighlighted = (highlightedSettingId == "appearance.theme_mode"),
                             )
                             1 -> AppIconSelectorCard(
-                                currentIcon = theme?.appIcon ?: AppIcon.DEFAULT,
+                                currentIcon = theme?.appIcon ?: AppIcon.BLUE,
                                 onSelectAppIcon = viewModel::setAppIcon,
                                 position = position,
                                 isHighlighted = (highlightedSettingId == "appearance.app_icon"),
@@ -2343,7 +2343,7 @@ fun SettingsScreen(
 
                     AboutCard(
                         versionName = appVersionName(context),
-                        appIcon = theme?.appIcon ?: AppIcon.DEFAULT,
+                        appIcon = theme?.appIcon ?: AppIcon.BLUE,
                     )
 
                     SettingsGroup(rowCount = 3) { index, position ->

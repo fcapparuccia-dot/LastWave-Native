@@ -1,26 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Same source geometry as ic_launcher_foreground.xml, scaled to the
-         true logo proportions (bars nearly touching the circle edge)
-         instead of the adaptive-icon safe zone. For in-app use only —
-         anywhere the OS itself renders the launcher icon (home screen,
-         app switcher, settings' app info page) already uses
-         ic_launcher_foreground via the adaptive-icon XMLs; this drawable
-         is for contexts like the About card where we're drawing the mark
-         ourselves and want it pixel-accurate to the source artwork. -->
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!--
+         In-app mark (blue variant): the LW monogram and equaliser bars without
+         the wave band, the notes or the halo, drawn to fill the 108dp box.
+         Used by the app-icon picker swatch and as the notification small
+         icon (which only reads the alpha channel, so the colour is ignored).
+    -->
     <path
-        android:fillColor="#012226"
-        android:pathData="M12.92,36.47 A5.99,5.99 0 0 1 24.89,36.47 L24.89,78.39 A5.99,5.99 0 0 1 12.92,78.39 Z" />
+        android:pathData="M240.15,138.69 L377.99,138.69 L255.47,659.41 L446.91,659.41 L408.62,781.94 L71.68,781.94 Z"
+        android:strokeColor="#FF70E8FF"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="71.68" android:startY="138.69" android:endX="446.91" android:endY="781.94">
+                <item android:color="#FF00F2FF" android:offset="0" />
+                <item android:color="#FF008CFF" android:offset="0.45" />
+                <item android:color="#FF0037FF" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
     <path
-        android:fillColor="#012226"
-        android:pathData="M36.86,16.58 A6.14,6.14 0 0 1 49.15,16.58 L49.15,92.58 A6.14,6.14 0 0 1 36.86,92.58 Z" />
+        android:pathData="M362.67,605.81 Q469.88,284.18 584.75,498.6 L676.64,682.38 L806.82,314.81 L952.32,314.81 L730.25,850.85 C707.27,896.8 638.35,896.8 615.38,850.85 L515.83,651.75 L408.62,781.94 Z"
+        android:strokeColor="#FF70E8FF"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="362.67" android:startY="314.81" android:endX="952.32" android:endY="885.31">
+                <item android:color="#FF00F2FF" android:offset="0" />
+                <item android:color="#FF008CFF" android:offset="0.45" />
+                <item android:color="#FF0037FF" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
     <path
-        android:fillColor="#012226"
-        android:pathData="M60.54,23.12 A6.25,6.25 0 0 1 73.04,23.12 L73.04,84.82 A6.25,6.25 0 0 1 60.54,84.82 Z" />
+        android:pathData="M412.45,483.28 A5.36,5.36 0 0,1 417.81,488.64 L417.81,514.68 A5.36,5.36 0 0,1 412.45,520.04 A5.36,5.36 0 0,1 407.09,514.68 L407.09,488.64 A5.36,5.36 0 0,1 412.45,483.28 Z"
+        android:fillColor="#FFC8F7FF" />
     <path
-        android:fillColor="#012226"
-        android:pathData="M80.74,33.72 A6.72,6.72 0 0 1 94.18,33.72 L94.18,74.17 A6.72,6.72 0 0 1 80.74,74.17 Z" />
+        android:pathData="M436.95,452.65 A5.36,5.36 0 0,1 442.31,458.01 L442.31,545.31 A5.36,5.36 0 0,1 436.95,550.67 A5.36,5.36 0 0,1 431.59,545.31 L431.59,458.01 A5.36,5.36 0 0,1 436.95,452.65 Z"
+        android:fillColor="#FFC8F7FF" />
+    <path
+        android:pathData="M461.46,414.36 A5.36,5.36 0 0,1 466.82,419.72 L466.82,583.6 A5.36,5.36 0 0,1 461.46,588.96 A5.36,5.36 0 0,1 456.1,583.6 L456.1,419.72 A5.36,5.36 0 0,1 461.46,414.36 Z"
+        android:fillColor="#FFC8F7FF" />
+    <path
+        android:pathData="M485.96,437.34 A5.36,5.36 0 0,1 491.32,442.7 L491.32,560.63 A5.36,5.36 0 0,1 485.96,565.99 A5.36,5.36 0 0,1 480.6,560.63 L480.6,442.7 A5.36,5.36 0 0,1 485.96,437.34 Z"
+        android:fillColor="#FFC8F7FF" />
+    <path
+        android:pathData="M510.47,383.73 A5.36,5.36 0 0,1 515.83,389.09 L515.83,614.23 A5.36,5.36 0 0,1 510.47,619.59 A5.36,5.36 0 0,1 505.11,614.23 L505.11,389.09 A5.36,5.36 0 0,1 510.47,383.73 Z"
+        android:fillColor="#FFC8F7FF" />
+    <path
+        android:pathData="M534.97,422.02 A5.36,5.36 0 0,1 540.33,427.38 L540.33,575.94 A5.36,5.36 0 0,1 534.97,581.3 A5.36,5.36 0 0,1 529.61,575.94 L529.61,427.38 A5.36,5.36 0 0,1 534.97,422.02 Z"
+        android:fillColor="#FFC8F7FF" />
+    <path
+        android:pathData="M559.48,448.06 A5.36,5.36 0 0,1 564.84,453.42 L564.84,549.91 A5.36,5.36 0 0,1 559.48,555.27 A5.36,5.36 0 0,1 554.12,549.91 L554.12,453.42 A5.36,5.36 0 0,1 559.48,448.06 Z"
+        android:fillColor="#FFC8F7FF" />
+    <path
+        android:pathData="M583.98,472.56 A5.36,5.36 0 0,1 589.34,477.92 L589.34,525.4 A5.36,5.36 0 0,1 583.98,530.76 A5.36,5.36 0 0,1 578.62,525.4 L578.62,477.92 A5.36,5.36 0 0,1 583.98,472.56 Z"
+        android:fillColor="#FFC8F7FF" />
+    <path
+        android:pathData="M608.49,489.41 A5.36,5.36 0 0,1 613.85,494.77 L613.85,508.55 A5.36,5.36 0 0,1 608.49,513.91 A5.36,5.36 0 0,1 603.13,508.55 L603.13,494.77 A5.36,5.36 0 0,1 608.49,489.41 Z"
+        android:fillColor="#FFC8F7FF" />
 </vector>

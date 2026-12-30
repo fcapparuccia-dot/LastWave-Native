@@ -5,16 +5,14 @@
          never flashes a mismatched color. -->
     <color name="splash_background">#FF100F0F</color>
 
-    <!-- Launcher-icon field behind the four bars of ic_launcher_foreground
-         (the adaptive icon's background layer). Violet since 5.3.1, when the
-         electric lime #C9FB00 was retired; src/debug/res/values/colors.xml
-         overrides it to blue for the side-by-side debug build, and the
-         mipmap-*/ic_launcher*.png bitmaps used by the -PminSdk=24 legacy
-         build carry the same violet. -->
-    <color name="ic_launcher_background">#FFA855F7</color>
-    <color name="ic_launcher_background_desktop">#FFBFF30C</color>
-    <color name="ic_launcher_background_white">#FFFFFFFF</color>
-    <color name="ic_launcher_background_black">#FF000000</color>
+    <!-- Obsidian field of the launcher icon (the LW mark sits on it). The real
+         adaptive-icon layer is drawable/ic_launcher_background, a vector with
+         the source artwork's gradient; this flat midpoint is only what the
+         in-app previews paint behind ic_launcher_logo* (the app-icon picker
+         swatch and the About card) and what src/debug/res overrides to blue
+         (together with drawable/ic_launcher_background) so a debug install is
+         tellable apart from the release app. -->
+    <color name="ic_launcher_field">#FF0B0F17</color>
 
     <!-- "On" colour of the car session actions (artist radio). A static
          VectorDrawable cannot read the Compose theme, so this mirrors the

@@ -49,7 +49,7 @@ data class ThemePrefs(
     /** Dedicated LastWave Signature Theme inspired by the app logo icon (#C9FB00 & #012226). */
     val lastWaveTheme: Boolean = false,
     val useLegacyColors: Boolean = false,
-    val appIcon: AppIcon = AppIcon.DEFAULT,
+    val appIcon: AppIcon = AppIcon.BLUE,
 )
 
 @Singleton

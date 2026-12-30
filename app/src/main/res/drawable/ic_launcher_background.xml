@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!--
+         Adaptive-icon background layer: the source artwork's obsidian field
+         (#141A24 -> #0B0F17 -> #06080D, top-left to bottom-right) stretched
+         edge to edge, because the launcher mask crops the outer 18dp of the
+         108dp canvas and the source SVG's rounded frame would be cut anyway.
+         src/debug/res/drawable overrides this file with a blue field so a
+         debug install is tellable apart from the release app.
+    -->
+    <path
+        android:pathData="M0,0 L1024,0 L1024,1024 L0,1024 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="1024" android:endY="1024">
+                <item android:color="#FF141A24" android:offset="0" />
+                <item android:color="#FF0B0F17" android:offset="0.5" />
+                <item android:color="#FF06080D" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

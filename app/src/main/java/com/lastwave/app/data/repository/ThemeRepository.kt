@@ -66,7 +66,7 @@ data class ThemeUiState(
     /** Dedicated LastWave Signature Theme inspired by the app logo icon (#C9FB00 & #012226). */
     val isLastWaveTheme: Boolean = false,
     val useLegacyColors: Boolean = false,
-    val appIcon: AppIcon = AppIcon.DEFAULT,
+    val appIcon: AppIcon = AppIcon.BLUE,
 )
 
 @Singleton
@@ -321,7 +321,7 @@ class ThemeRepository @Inject constructor(
             hideNavTabs = false,
             isLastWaveTheme = false,
             useLegacyColors = false,
-            appIcon = AppIcon.DEFAULT,
+            appIcon = AppIcon.BLUE,
         ),
     )
 

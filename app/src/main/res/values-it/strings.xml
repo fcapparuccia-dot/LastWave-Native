@@ -1198,14 +1198,14 @@
 
     <string name="settings_section_app_icon">Icona dell\'app</string>
     <string name="settings_app_icon_sub">Scegli il logo della schermata Home e dell\'app</string>
-    <string name="app_icon_default">Predefinita</string>
-    <string name="app_icon_default_sub">Violet elettrico e Obsidian Teal</string>
-    <string name="app_icon_desktop">Desktop</string>
-    <string name="app_icon_desktop_sub">Edizione LastWave Desktop Player</string>
-    <string name="app_icon_white">Bianco puro</string>
-    <string name="app_icon_white_sub">Logo bianco con linee nere</string>
-    <string name="app_icon_black">Nero ossidiana</string>
-    <string name="app_icon_black_sub">Logo nero con linee bianche</string>
+    <string name="app_icon_blue">Blu</string>
+    <string name="app_icon_blue_sub">Logo neon blu su ossidiana</string>
+    <string name="app_icon_red">Rosso</string>
+    <string name="app_icon_red_sub">Logo neon rosso su ossidiana</string>
+    <string name="app_icon_green">Verde</string>
+    <string name="app_icon_green_sub">Logo neon verde su ossidiana</string>
+    <string name="app_icon_yellow">Giallo</string>
+    <string name="app_icon_yellow_sub">Logo neon giallo su ossidiana</string>
     <string name="settings_lastwave_theme">Tema signature LastWave</string>
     <string name="settings_lastwave_theme_sub">Palette del logo • Electric Lime e Obsidian Teal</string>
     <string name="settings_bold_font">Usa il grassetto</string>

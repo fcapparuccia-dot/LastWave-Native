@@ -584,7 +584,7 @@ internal fun MoreFromUsCard(
 @Composable
 internal fun AboutCard(
     versionName: String,
-    appIcon: AppIcon = AppIcon.DEFAULT,
+    appIcon: AppIcon = AppIcon.BLUE,
 ) {
     val context = LocalContext.current
     Card(
@@ -605,10 +605,10 @@ internal fun AboutCard(
                     // painterResource() can only parse plain bitmap/vector
                     // drawables, not that root element, and throws the
                     // instant this composable enters composition. Rebuilding
-                    // the same mark from its two real layers (the lime
-                    // background color + the bars vector, both plain
-                    // resources) reproduces it exactly without touching the
-                    // adaptive icon resource at all.
+                    // the same mark from its parts (the flat field color plus
+                    // the variant's ic_launcher_logo* vector, both plain
+                    // resources) reproduces it without touching the adaptive
+                    // icon resource at all.
                     .background(colorResource(appIcon.backgroundRes)),
                 contentAlignment = Alignment.Center,
             ) {
