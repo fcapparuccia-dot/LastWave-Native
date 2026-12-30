@@ -40,16 +40,53 @@ jobs:
       - name: Grant Gradle execute permission
         run: chmod +x gradlew
 
-      # Robolectric fetches its android-all-instrumented jar from Maven on the
-      # first test run; a failed download fails the class (classMethod FAILED)
-      # and turns the job red without a code problem.
+      # Robolectric fetches its android-all-instrumented jar from Maven Central on
+      # the first test run, one per @Config sdk (33 -> 13-robolectric-9030017-i7,
+      # 34 -> 14-robolectric-10818077-i7); a failed download fails the class
+      # (classMethod FAILED) and turns the job red without a code problem. Maven
+      # Central answers anonymous downloads with HTTP 429 when it is busy, so the
+      # jars are fetched here with retries and a mirror, into the same cache the
+      # next run reuses. The step only warms the cache: if it cannot fetch, the
+      # tests fall back to their own download as before.
       - name: Cache Robolectric android-all jars
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: robolectric-${{ runner.os }}-i7-sdk33-34-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: |
             robolectric-${{ runner.os }}-
+
+      - name: Pre-fetch Robolectric android-all jars
+        run: |
+          set -euo pipefail
+          for VERSION in 13-robolectric-9030017-i7 14-robolectric-10818077-i7; do
+            NAME="android-all-instrumented-$VERSION.jar"
+            DIR="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$VERSION"
+            JAR="$DIR/$NAME"
+            mkdir -p "$DIR"
+            if [ -s "$JAR" ]; then
+              echo "cached: $NAME"
+              continue
+            fi
+            OK=""
+            for BASE in \
+              "https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/$VERSION" \
+              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$VERSION"; do
+              echo "fetching $NAME from $BASE"
+              if curl -fSL --retry 6 --retry-all-errors --retry-delay 10 --connect-timeout 20 \
+                   -o "$JAR.part" "$BASE/$NAME"; then
+                mv "$JAR.part" "$JAR"
+                OK=1
+                break
+              fi
+              rm -f "$JAR.part"
+            done
+            if [ -z "$OK" ]; then
+              echo "::warning::$NAME could not be pre-fetched, the tests will try Maven Central themselves"
+              continue
+            fi
+            ls -lh "$JAR"
+          done
 
       - name: Verify download and playback regressions
         run: >-
