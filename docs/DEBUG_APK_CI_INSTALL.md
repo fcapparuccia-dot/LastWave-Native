@@ -21,11 +21,11 @@ quelli verificati il 22 novembre 2026 su `motorola_edge_60` (`ZY22LJS7N3`).
 
 | Cosa | Come ottenerlo / verificarlo |
 |---|---|
-| `adb` | `C:\Users\fcapp\scrcpy\adb.exe` (altrove: `where.exe adb`) |
+| `adb` | `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe` (qui `C:\Users\fcapp\AppData\Local\Android\Sdk\platform-tools\adb.exe`; altrove: `where.exe adb`) |
 | Telefono | `adb devices -l` → `ZY22LJS7N3 … model:motorola_edge_60` |
 | Token GitHub | `git credential fill` per `host=github.com`, con `GIT_TERMINAL_PROMPT=0` e `GCM_INTERACTIVE=never` (nessun prompt); scope `repo` |
 | Secret firma | GitHub → Settings › Secrets and variables › Actions → `DEBUG_KEYSTORE_BASE64` (base64 di `%USERPROFILE%\.android\debug.keystore`). Se manca, la run fallisce allo step *Write the debug signing key from the repository secret*: è voluto, meglio di un APK con chiave sbagliata |
-| Fallback: ri-firma locale | `C:\Users\fcapp\Android\Sdk\build-tools\37.0.0\apksigner.bat` + JDK `C:\Users\fcapp\.gradle\jdks\eclipse_adoptium-25-amd64-windows.2` (`JAVA_HOME`) |
+| Fallback: ri-firma locale | `%LOCALAPPDATA%\Android\Sdk\build-tools\37.0.0\apksigner.bat` + JDK `C:\Users\fcapp\.gradle\jdks\eclipse_adoptium-25-amd64-windows.2` (`JAVA_HOME`) |
 
 ## 1. Avviare la build
 
@@ -102,7 +102,7 @@ Se differiscono, il workflow nuovo ferma il job: non installare quell'APK.
 ## 4. Installare e verificare
 
 ```powershell
-$adb = 'C:\Users\fcapp\scrcpy\adb.exe'
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 $apk = Get-ChildItem (Join-Path $dir 'apk') -Filter *.apk | Select-Object -First 1
 & $adb install -r $apk.FullName          # -r: aggiorna in loco, dati conservati
 & $adb shell am start -n com.lastwave.app.debug/com.lastwave.app.MainShellActivity
@@ -132,8 +132,8 @@ installata. Diagnosi:
 # base.apk installato e APK scaricato: confronta i certificati
 & $adb pull $path "$env:TEMP\installed.apk"
 $env:JAVA_HOME = 'C:\Users\fcapp\.gradle\jdks\eclipse_adoptium-25-amd64-windows.2'
-& 'C:\Users\fcapp\Android\Sdk\build-tools\37.0.0\apksigner.bat' verify --print-certs "$env:TEMP\installed.apk"
-& 'C:\Users\fcapp\Android\Sdk\build-tools\37.0.0\apksigner.bat' verify --print-certs $apk.FullName
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --print-certs "$env:TEMP\installed.apk"
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --print-certs $apk.FullName
 ```
 
 - **Causa più comune**: il secret `DEBUG_KEYSTORE_BASE64` non è la chiave con cui
@@ -146,7 +146,7 @@ $env:JAVA_HOME = 'C:\Users\fcapp\.gradle\jdks\eclipse_adoptium-25-amd64-windows.
 
 ```powershell
 Copy-Item $apk.FullName "$env:TEMP\resigned.apk" -Force
-& 'C:\Users\fcapp\Android\Sdk\build-tools\37.0.0\apksigner.bat' sign `
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" sign `
   --ks "$env:USERPROFILE\.android\debug.keystore" --ks-key-alias androiddebugkey `
   --ks-pass pass:android --key-pass pass:android "$env:TEMP\resigned.apk"
 & $adb install -r "$env:TEMP\resigned.apk"

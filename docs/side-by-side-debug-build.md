@@ -1,6 +1,6 @@
 # Side-by-side debug build — session log, 2026-11-18
 
-Working notes so the session can be resumed without re-deriving anything. Environment: Windows, repo inside OneDrive (the notes were written in a plain copy without `.git`; this checkout does have git), device reachable through `C:\Users\fcapp\scrcpy\adb.exe`.
+Working notes so the session can be resumed without re-deriving anything. Environment: Windows, device reachable through `C:\Users\fcapp\scrcpy\adb.exe`; the notes were written in a plain copy without `.git`, this checkout has git, and since **2026-12-30** the repo lives outside OneDrive at `E:\Progetti Web\LastWave-Native` (see §8).
 
 Goal of the session: install a **debug** build next to the release app so Android Auto, the dynamic app icon and the Cast provider can be exercised without wiping the release app's data, and make the debug app's icon visibly different (blue) from the release one (lime `#FFC9FB00`).
 
@@ -55,9 +55,9 @@ Default unchanged (`com.lastwave.app`, or `com.tencent.qqmusic` with `-PvivoOrig
 
 ## 2. Building and installing
 
-Toolchain: JDK 17 `C:\Users\fcapp\tools\jdk\jdk-17.0.21+9`, SDK `C:\Users\fcapp\Android\Sdk` (build-tools 37.x `aapt2`), artifact at `C:\Users\fcapp\lastwave-build\app\outputs\apk\debug\app-debug.apk`.
+Toolchain: JDK 17 `C:\Users\fcapp\tools\jdk\jdk-17.0.21+9`, SDK `C:\Users\fcapp\Android\Sdk` (build-tools 37.x `aapt2`), artifact at `C:\Users\fcapp\lastwave-build\app\outputs\apk\debug\app-debug.apk`. **2026-12-30:** on this PC that SDK is gone — it is now `%LOCALAPPDATA%\Android\Sdk`, with JDK 21/17 in `C:\Users\fcapp\.jdks` — and the APK is written into `E:\Progetti Web\LastWave-Native\app\build\outputs\apk\debug` (§8).
 
-The repo lives in OneDrive: Files-On-Demand dehydrates generated files into read-only placeholders (reparse tag `0x9000e01a`) and AGP then dies with `AccessDeniedException` on `generateDebugBuildConfig` or "Unable to delete directory" on `packageDebug`. Every module's build directory is redirected outside the synced tree by `docs/off-onedrive-build-dir.init.gradle.kts`, which is in the repo so it travels with it (`LASTWAVE_BUILD_DIR` overrides the location, default `<home>/lastwave-build`):
+**No longer needed since 2026-12-30** — the repo is outside OneDrive and builds into its own `app\build` — but kept for OneDrive-synced clones. Back then the repo lived in OneDrive: Files-On-Demand dehydrates generated files into read-only placeholders (reparse tag `0x9000e01a`) and AGP then dies with `AccessDeniedException` on `generateDebugBuildConfig` or "Unable to delete directory" on `packageDebug`. Every module's build directory is redirected outside the synced tree by `docs/off-onedrive-build-dir.init.gradle.kts`, which is in the repo so it travels with it (`LASTWAVE_BUILD_DIR` overrides the location, default `<home>/lastwave-build`):
 
 ```kotlin
 val outRoot = java.io.File(
@@ -77,11 +77,11 @@ This machine additionally has a pinned copy at `C:\Users\fcapp\tools\outOfOneDri
 Build (≈90 s cold, exit 0). `C:\Users\fcapp\tools\build.ps1` wraps this — it sets the toolchain env, `cd`s into the repo and forwards its arguments to Gradle, logging to `build.log`:
 
 ```powershell
-$env:JAVA_HOME = 'C:\Users\fcapp\tools\jdk\jdk-17.0.21+9'
-$env:ANDROID_HOME = 'C:\Users\fcapp\Android\Sdk'
+$env:JAVA_HOME = 'C:\Users\fcapp\.jdks\jdk-21.0.13.1+2'
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 $env:PATH = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:PATH"
-Set-Location 'C:\Users\fcapp\OneDrive\OneDrive_access\Siti Web\LastWave-Native'
+Set-Location 'E:\Progetti Web\LastWave-Native'
 $log = 'C:\Users\fcapp\tools\build.log'
 "start $(Get-Date -Format o) args=$($args -join ' ')" | Out-File $log -Encoding utf8
 & .\gradlew.bat -I 'C:\Users\fcapp\tools\outOfOneDrive.init.gradle.kts' @args 2>&1 | Out-File $log -Append -Encoding utf8
@@ -91,7 +91,7 @@ $log = 'C:\Users\fcapp\tools\build.log'
 Invocation used this session (`build.ps1 assembleDebug -PapplicationId=com.lastwave.app.debug --console=plain`), i.e. the equivalent direct call:
 
 ```powershell
-C:\Users\fcapp\OneDrive\...\LastWave-Native\gradlew.bat --no-daemon `
+& 'E:\Progetti Web\LastWave-Native\gradlew.bat' --no-daemon `
   -I docs\off-onedrive-build-dir.init.gradle.kts `
   'assembleDebug' '-PapplicationId=com.lastwave.app.debug' '--console=plain'
 ```
@@ -101,8 +101,8 @@ Note the quotes around `-PapplicationId=…`: PowerShell 5.1 splits an unquoted 
 Install + launch (also re-checks `versionName/versionCode` and that `MusicPlaybackService` is exported for the car host):
 
 ```powershell
-C:\Users\fcapp\scrcpy\adb.exe install -r C:\Users\fcapp\lastwave-build\app\outputs\apk\debug\app-debug.apk
-C:\Users\fcapp\scrcpy\adb.exe shell am start -n com.lastwave.app.debug/com.lastwave.app.MainShellActivity
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r 'E:\Progetti Web\LastWave-Native\app\build\outputs\apk\debug\app-debug.apk'
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -n com.lastwave.app.debug/com.lastwave.app.MainShellActivity
 ```
 
 ### The workflow's debug APK (CI)
@@ -134,10 +134,10 @@ Check what is really installed — also for other users, because app clones, Sec
 keep their own copy:
 
 ```powershell
-& C:\Users\fcapp\scrcpy\adb.exe shell pm list packages | Select-String 'lastwave|qqmusic'
-& C:\Users\fcapp\scrcpy\adb.exe shell pm list users
-& C:\Users\fcapp\scrcpy\adb.exe shell cmd package list packages --user 0 | Select-String 'lastwave'
-& C:\Users\fcapp\scrcpy\adb.exe uninstall com.lastwave.app.debug
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell pm list packages | Select-String 'lastwave|qqmusic'
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell pm list users
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell cmd package list packages --user 0 | Select-String 'lastwave'
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" uninstall com.lastwave.app.debug
 ```
 
 `SIGNER.txt` in the artifact is the ground truth for the key already on the phone: compare it with
@@ -149,9 +149,9 @@ longer indistinguishable from the release app on the home screen and in Settings
 
 ### Resuming from another PC
 
-What travels with the OneDrive folder: all source, including both changes in Â§1 and both `docs/` scripts. So on the other machine the blue debug icon and the optional `-PapplicationId` property are already in place as soon as OneDrive finishes syncing.
+What travels with the repo (then: the OneDrive folder; today: GitHub and `E:\Progetti Web\LastWave-Native`): all source, including both changes in Â§1 and both `docs/` scripts. So on the other machine the blue debug icon and the optional `-PapplicationId` property are already in place as soon as OneDrive finishes syncing.
 
-What does **not** travel and has to be recreated there:
+What did **not** travel (2026-11-18 snapshot — §8 and [`RESUME.md`](../RESUME.md) have the current list) and had to be recreated there:
 
 | Missing | Fix on the new machine |
 | --- | --- |
@@ -169,14 +169,14 @@ Two more traps:
   there too (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, cured by `adb uninstall com.lastwave.app.debug` only at the cost of
   the app data). The CI workflow signs with the same key from the `DEBUG_KEYSTORE_BASE64` secret, so its APK updates in
   place.
-* Make sure the folder is fully hydrated before the first build (Explorer → right-click the folder → "Always keep on this device"), otherwise `gradlew` itself can be a dehydrated placeholder.
+* (OneDrive copies only — moot since 2026-12-30) Make sure the folder is fully hydrated before the first build (Explorer → right-click the folder → "Always keep on this device"), otherwise `gradlew` itself can be a dehydrated placeholder.
 
 Whole flow on the new machine — the three paths at the top are the only things to edit:
 
 ```powershell
-$repo = "$env:USERPROFILE\OneDrive\OneDrive_access\Siti Web\LastWave-Native"
-$sdk  = "$env:USERPROFILE\Android\Sdk"    # here: C:\Users\fcapp\Android\Sdk. NOT %LOCALAPPDATA%\Android\Sdk, which does not exist on this machine
-$java = 'C:\Users\fcapp\tools\jdk\jdk-17.0.21+9'   # JDK 17; there is no java on PATH and JAVA_HOME is empty here
+$repo = 'E:\Progetti Web\LastWave-Native'   # 2026-12-30: outside OneDrive
+$sdk  = "$env:LOCALAPPDATA\Android\Sdk"     # 2026-12-30: here C:\Users\fcapp\AppData\Local\Android\Sdk; the old C:\Users\fcapp\Android\Sdk is gone
+$java = 'C:\Users\fcapp\.jdks\jdk-21.0.13.1+2'   # 2026-12-30: JDK 21 for Gradle (JDK 17 in .jdks too: the tests pin it); no java on PATH, JAVA_HOME empty
 $adb  = "$sdk\platform-tools\adb.exe"
 
 $env:JAVA_HOME = $java
@@ -185,10 +185,10 @@ $env:PATH = "$java\bin;$sdk\platform-tools;$env:PATH"
 if (-not (Test-Path "$sdk\platform-tools")) { throw "No SDK at '$sdk'" }
 Set-Content "$repo\local.properties" "sdk.dir=$($sdk -replace '\\', '/')"
 
-& "$repo\gradlew.bat" --no-daemon -I "$repo\docs\off-onedrive-build-dir.init.gradle.kts" `
+& "$repo\gradlew.bat" --no-daemon `
     'assembleDebug' '-PapplicationId=com.lastwave.app.debug' '--console=plain'
 & $adb uninstall com.lastwave.app.debug        # only if yesterday's debug build is there
-& $adb install -r "$env:USERPROFILE\lastwave-build\app\outputs\apk\debug\app-debug.apk"
+& $adb install -r "$repo\app\build\outputs\apk\debug\app-debug.apk"
 & $adb shell am start -n com.lastwave.app.debug/com.lastwave.app.MainShellActivity
 ```
 
@@ -214,7 +214,7 @@ Android Auto has no icon of its own; every surface it paints comes from resource
 No further change is needed for "blue in Android Auto". If the car still shows lime, it is the **release** app entry (`com.lastwave.app` also installs as "LastWave") or Gearhead's icon cache keyed on `versionCode`, which is still 33:
 
 ```powershell
-C:\Users\fcapp\scrcpy\adb.exe shell am force-stop com.google.android.projection.gearhead   # then reconnect
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am force-stop com.google.android.projection.gearhead   # then reconnect
 ```
 
 `pm clear com.google.android.projection.gearhead` also works but drops paired cars.
@@ -243,18 +243,18 @@ Logs and evidence from this session: `build.log`, `install.log`, `verify.log`, `
 * The interactive shell is killed when a command returns, so long jobs must run detached and be polled from their log file:
   `Start-Process powershell -WindowStyle Hidden -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','C:\Users\fcapp\tools\build.ps1','assembleDebug','-PapplicationId=com.lastwave.app.debug','--console=plain')`
   then watch `build.log` for the `exit=` line. A foreground command never returns a usable exit code here.
-* OneDrive placeholders break AGP (see §2) — never remove the `-I` init script, and keep both the build dir and `%USERPROFILE%\.gradle` outside OneDrive.
+* OneDrive placeholders break AGP (see §2) — never remove the `-I` init script *when the sources sit in OneDrive*, and keep both the build dir and `%USERPROFILE%\.gradle` outside OneDrive. Since 2026-12-30 the repo is outside OneDrive and the `-I` script is optional (§8).
 * **The Gradle user home can dehydrate too.** At 23:00 a build died on six tasks at once with `Cannot snapshot C:\Users\fcapp\.gradle\caches\9.3.1\transforms\d4b07d48...\workspace\transformed\oboe-1.10.0\prefab\modules\oboe\libs\android.arm64-v8a\liboboe.so: not a regular file`. The file had become a cloud placeholder (`fsutil reparsepoint query` → tag `0x9000601a`, attribute `ReparsePoint`); reading it back did **not** clear the attribute and Gradle 9 still refuses to snapshot it. Fix: `Remove-Item -Recurse -Force` that single transform dir and rebuild — it is regenerated as a normal file and the tasks return to `UP-TO-DATE`. Nothing repo-side was wrong.
 * **`ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH`, `exit=9009`** in a detached job: there is no `java` on PATH on this machine and `JAVA_HOME` is empty, so the child `powershell.exe` finds nothing. Export `JAVA_HOME` (and prepend `%JAVA_HOME%\bin` to `PATH`) in the launching shell — `build.ps1` does it on line 1, a hand-written here-string does not.
 * **PowerShell 5.1 mangles `-Pname=value.with.dots`**: always single-quote Gradle properties (`'-PapplicationId=com.lastwave.app.debug'`), otherwise the tail after the first dot becomes a task name. The helper `build.ps1` is immune because it splats an `@args` array, but hand-typed commands are not.
 * Not a git clone: there is no `git diff`/`git status`. Inspect edits by reading the file, and check EOL by bytes (the tree mixes CRLF and LF; the files created in this session are LF).
-* `aapt2` is authoritative for APK contents, not the source tree: `(Get-ChildItem 'C:\Users\fcapp\Android\Sdk\build-tools\*\aapt2.exe' | Sort-Object FullName -Descending | Select-Object -First 1).FullName`.
+* `aapt2` is authoritative for APK contents, not the source tree: `(Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools\*\aapt2.exe" | Sort-Object FullName -Descending | Select-Object -First 1).FullName`.
 * `versionCode` stays 33 for both apps, so anything caching by package+version (Gearhead icons, launcher shortcuts) can keep an old bitmap.
 * Default `minSdk` is 29; `-PminSdk=24` builds the legacy variant, which uses the PNG `mipmap-*` files that are still lime in debug.
 
 ## 6. To do tomorrow
 
-0. On a different machine the entry point is [`RESUME.md`](../RESUME.md) at the repo root — steps 1–4 there (hydrate OneDrive, toolchain, `local.properties`, build+install) then come back here from point 1. Also `adb uninstall com.lastwave.app.debug` before installing a build made there.
+0. On a different machine the entry point is [`RESUME.md`](../RESUME.md) at the repo root — steps 1–4 there (clone, toolchain, `local.properties`, build+install) then come back here from point 1. Also `adb uninstall com.lastwave.app.debug` before installing a build made there.
 1. **Real Android Auto run** (the only thing still unverified): connect the car and test with the blue debug app — search bar query, voice search, "Popular now"/"Recently played" on an empty library, offline fallback in airplane mode, artwork fallback for a track without cover. Capture with `capture-logcat.ps1`, read `auto-logcat.txt`.
 2. Decide whether the `-PapplicationId` property (1.2) and the debug icon override (1.3) deserve a `CHANGELOG.md` entry, and whether to keep 1.2 or switch to the existing init-script pattern (`docs/community-daily-discover.init.gradle`, `applicationIdSuffix`) and revert `app/build.gradle.kts`.
 3. Optional: blue PNG `mipmap-*` overrides in `app/src/debug/res/` for the `-PminSdk=24` variant (Android 7/8 launchers ignore the adaptive icon).
@@ -293,7 +293,7 @@ artifact was re-signed on the PC with the phone's key:
 
 ```powershell
 $env:JAVA_HOME = 'C:\Users\fcapp\.gradle\jdks\eclipse_adoptium-25-amd64-windows.2'
-& 'C:\Users\fcapp\Android\Sdk\build-tools\37.0.0\apksigner.bat' sign `
+& 'C:\Users\fcapp\AppData\Local\Android\Sdk\build-tools\37.0.0\apksigner.bat' sign `
   --ks "$env:USERPROFILE\.android\debug.keystore" --ks-key-alias androiddebugkey `
   --ks-pass pass:android --key-pass pass:android .\LastWave-v5.2.3-debug.apk
 ```
@@ -301,4 +301,45 @@ $env:JAVA_HOME = 'C:\Users\fcapp\.gradle\jdks\eclipse_adoptium-25-amd64-windows.
 `apksigner verify --print-certs` then reported `05e3717a…`, `adb install -r` said `Success`, `ceDataInode` stayed
 `580969` (data preserved) and the app started. That manual step is exactly what `DEBUG_KEYSTORE_BASE64` removes: with the
 secret in place the workflow publishes an APK that installs over the local build directly.
+
+## 8. 2026-12-30 — repo moved out of OneDrive, toolchain rebuilt on this PC
+
+The OneDrive folder was retired. The checkout is now `E:\Progetti Web\LastWave-Native` (`main...origin/main`
+@ `51ffef7`, `git ls-files -s` identical to the OneDrive copy, clean worktree) and the build writes into
+the repo again: no `-I docs/off-onedrive-build-dir.init.gradle.kts`, no `%USERPROFILE%\lastwave-build`.
+The stale OneDrive outputs (`app\build`, `build`, `.gradle`, `app\.cxx`, 427 MB) were deleted, the temp
+worktree under `C:\Users\fcapp\dev` was purged with `robocopy /MIR` from an empty directory and then
+removed, and the kilo worktree pool was repointed at the new `.git`. The helper scripts of §4
+(`C:\Users\fcapp\tools\*.ps1`, `outOfOneDrive.init.gradle.kts`) and `C:\Users\fcapp\scrcpy\adb.exe` no
+longer exist on this PC: `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe` replaces the latter.
+
+Toolchain installed here (commands in [`RESUME.md`](../RESUME.md) §2):
+
+* JDK 21 `C:\Users\fcapp\.jdks\jdk-21.0.13.1+2` as `JAVA_HOME`, JDK 17 `…\jdk-17.0.21.1+2` for the
+  unit-test launcher (`app/build.gradle.kts:581` pins Java 17), Gradle daemon JDK 25 auto-downloaded into
+  `%USERPROFILE%\.gradle\jdks` (`gradle/gradle-daemon-jvm.properties`).
+* SDK `C:\Users\fcapp\AppData\Local\Android\Sdk`: `platforms;android-37.0`, `build-tools;37.0.0`,
+  `ndk;28.2.13676358`, `cmake;3.22.1`, `platform-tools`, `cmdline-tools;latest`; AGP adds
+  `platforms;android-36` and `build-tools;36.0.0` on the first build.
+* `sdkmanager.bat` (cmdline-tools 23+) is a thin wrapper around the new `android` CLI and exited 1 without
+  installing anything; `java -cp "<sdk>\cmdline-tools\latest\lib\*" com.android.sdklib.tool.sdkmanager.SdkManagerCli --sdk_root=<sdk> …` works.
+* One Robolectric artifact had to be fetched by hand:
+  `org.robolectric:android-all-instrumented:14-robolectric-10818077-i7` (144.1 MB, SHA1 `dd5e1d35…9140`)
+  into `%USERPROFILE%\.m2\repository\org\robolectric\android-all-instrumented\…`, because Gradle's own
+  download failed and every Robolectric class reported `classMethod FAILED`.
+
+Verified here with the same commands the CI job runs:
+
+| Check | Result |
+| --- | --- |
+| `:app:assembleDebug` | `BUILD SUCCESSFUL in 4m 33s` (42 executed, 38 from cache) → `app\build\outputs\apk\debug\app-debug.apk`, 137.7 MB |
+| APK contents (`aapt2 dump resources badging`) | `ic_launcher_background`, `ic_launcher_foreground{,_red,_green,_yellow}`, `ic_launcher_logo*`; five `activity-alias` (default / Desktop / White / Black plus `MainActivity`) |
+| Twelve CI test classes (`:app:testDebugUnitTest --tests …`) | `BUILD SUCCESSFUL`, 85 tests, 0 failures, 0 errors, 0 skipped — `ChunkedRangeDataSourceTest` passes locally too |
+| CI on `51ffef7` (run 52731762135) | green; all 25 job steps succeeded, release APK signed and uploaded |
+
+Still red, and pre-existing: the **whole** `:app:testDebugUnitTest` fails with `Resources$NotFoundException`
+— `testOptions { unitTests.isReturnDefaultValues = true }` is set without `isIncludeAndroidResources`, so
+any Robolectric test that reads a resource string throws (e.g. `radio_fm_title` at
+`FeedRepository.kt:873`). The CI job runs only the twelve classes above, which is why it never showed up.
+Unrelated to the icon work; do not fix it inside a feature commit.
 
