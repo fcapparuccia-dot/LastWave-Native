@@ -758,6 +758,11 @@ fun LastWaveNavHost(
                         )
                     },
                     onOpenNewReleases = { navController.navigate(Screen.NewReleases.route) },
+                    // Deliberately the dedicated podcast screen and not this
+                    // chip again: the chip is the podcast feed's content, the
+                    // Podcasts screen is where podcasts are searched and
+                    // refreshed, and this is its only door. The Home grid's
+                    // "Podcast" tile is the one that opens the chip.
                     onOpenPodcasts = { navController.navigate(Screen.Podcasts.route) },
                     onOpenPodcastShow = { showId ->
                         navController.navigate(Screen.PodcastShow.createRoute(showId))
