@@ -123,6 +123,8 @@ jobs:
           --tests 'com.lastwave.app.ui.player.ScrollCollapseTrackerTest'
           --tests 'com.lastwave.app.ui.playlist.PlaylistTrackRowsTest'
           --tests 'com.lastwave.app.data.music.YouTubeProbeSelectionTest'
+          --tests 'com.lastwave.app.ui.feed.MoodChipsScreenTest'
+          --tests 'com.lastwave.app.ui.feed.FeedChipScreenTest'
           --stacktrace
 
       - name: Upload regression test results

@@ -66,6 +66,16 @@ jobs:
           --tests 'com.lastwave.app.data.music.PlaybackCandidateRaceTest'
           --stacktrace
 
+      # The pure-Kotlin logic of the Home grid's "Mood e generi" table (which
+      # chips it lists, the tile colours and their label contrast) and of the
+      # chip the "Podcast" tile / the table opens. No Robolectric needed.
+      - name: Verify mood table and chip selection
+        run: >-
+          ./gradlew :app:testDebugUnitTest
+          --tests 'com.lastwave.app.ui.feed.MoodChipsScreenTest'
+          --tests 'com.lastwave.app.ui.feed.FeedChipScreenTest'
+          --stacktrace
+
       - name: Upload regression test results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
