@@ -2,7 +2,6 @@ package com.lastwave.app.ui.radio
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,24 +14,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,49 +37,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.lastwave.app.R
-import com.lastwave.app.data.radio.RadioStation
+import com.lastwave.app.data.radio.RadioFavorite
 
+/**
+ * La pagina "Radio FM" del riquadro della Home: solo le stazioni col cuore,
+ * con il cuore rosso per toglierle e il pulsante "Aggiungi stazione" che apre
+ * l'elenco completo ([RadioStationsScreen]). La barra di ricerca resta in
+ * entrambe le pagine: qui filtra le preferite, là tutta la directory.
+ *
+ * Le preferite arrivano da [com.lastwave.app.data.radio.RadioFavoritesRepository]:
+ * sono le stesse stazioni che Android Auto elenca e che il cuore del player
+ * salva, e ognuna porta con sé stream e MIME, quindi si riascoltano senza
+ * rileggere la directory.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RadioFmScreen(
+    onBack: () -> Unit = {},
+    onAddStation: () -> Unit = {},
     viewModel: RadioFmViewModel = hiltViewModel(),
 ) {
-    val stations by viewModel.stations.collectAsState()
-    val loading by viewModel.loading.collectAsState()
     val favorites by viewModel.favorites.collectAsState()
-    val favoriteIds = remember(favorites) { favorites.mapTo(mutableSetOf()) { it.stationUuid } }
     var query by rememberSaveable { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        viewModel.refresh()
-    }
-
-    // La directory elenca centinaia di stazioni: senza filtro trovare un
-    // network preciso richiede uno scroll lunghissimo. Lo stesso filtro serve
-    // alla ricerca Android Auto, che non ha una casella dentro la lista.
-    val visibleStations = remember(stations, query) {
-        stations.filter { station -> station.matchesSearch(query) }
+    val visibleFavorites = remember(favorites, query) {
+        favorites.filter { favorite -> favorite.matchesSearch(query) }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(text = stringResource(R.string.radio_fm_title)) },
-                actions = {
-                    IconButton(
-                        onClick = { viewModel.refresh(forceRefresh = true) },
-                        enabled = !loading,
-                    ) {
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.radio_fm_refresh),
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.storage_back),
                         )
                     }
                 },
@@ -96,76 +89,42 @@ fun RadioFmScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
+            RadioSearchField(query = query, onQueryChange = { query = it })
+            FilledTonalButton(
+                onClick = onAddStation,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                singleLine = true,
-                placeholder = { Text(text = stringResource(R.string.radio_fm_search_hint)) },
-                leadingIcon = {
-                    Icon(imageVector = Icons.Filled.Search, contentDescription = null)
-                },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.radio_fm_clear_search),
-                            )
-                        }
-                    }
-                },
-            )
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = CircleShape,
+            ) {
+                Icon(imageVector = Icons.Filled.Add, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = stringResource(R.string.radio_fm_add_station))
+            }
             when {
-                loading && stations.isEmpty() -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
+                favorites.isEmpty() -> RadioEmptyMessage(
+                    message = stringResource(R.string.radio_fm_favorites_empty),
+                    hint = stringResource(R.string.radio_fm_favorites_empty_hint),
+                )
 
-                visibleStations.isEmpty() -> {
-                    val message = if (stations.isEmpty()) {
-                        R.string.radio_fm_empty
-                    } else {
-                        R.string.radio_fm_no_results
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(message),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
+                visibleFavorites.isEmpty() -> RadioEmptyMessage(
+                    message = stringResource(R.string.radio_fm_no_results),
+                )
+
+                else -> LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                ) {
+                    items(
+                        items = visibleFavorites,
+                        key = { it.stationUuid },
+                    ) { favorite ->
+                        RadioFavoriteRow(
+                            favorite = favorite,
+                            onClick = { viewModel.playFavorite(favorite) },
+                            onRemove = { viewModel.removeFavorite(favorite) },
                         )
-                    }
-                }
-
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                    ) {
-                        items(
-                            items = visibleStations,
-                            key = { it.stationUuid },
-                        ) { station ->
-                            RadioStationRow(
-                                station = station,
-                                isFavorite = station.stationUuid in favoriteIds,
-                                onClick = { viewModel.playStation(station) },
-                                onToggleFavorite = { viewModel.toggleFavorite(station) },
-                            )
-                        }
                     }
                 }
             }
@@ -173,12 +132,12 @@ fun RadioFmScreen(
     }
 }
 
+/** Una stazione preferita: si tocca per ascoltarla, il cuore rosso la toglie. */
 @Composable
-private fun RadioStationRow(
-    station: RadioStation,
-    isFavorite: Boolean,
+private fun RadioFavoriteRow(
+    favorite: RadioFavorite,
     onClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
+    onRemove: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -188,9 +147,9 @@ private fun RadioStationRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!station.favicon.isNullOrBlank()) {
+        if (!favorite.favicon.isNullOrBlank()) {
             AsyncImage(
-                model = station.favicon,
+                model = favorite.favicon,
                 contentDescription = null,
                 modifier = Modifier
                     .size(40.dp)
@@ -206,15 +165,13 @@ private fun RadioStationRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = station.name,
+                text = favorite.name,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
             )
-            val subtitle = buildString {
-                if (station.genreDisplay.isNotBlank()) append(station.genreDisplay)
-                if (station.genreDisplay.isNotBlank() && station.locationDisplay.isNotBlank()) append(" • ")
-                if (station.locationDisplay.isNotBlank()) append(station.locationDisplay)
-            }
+            val subtitle = listOf(favorite.genre, favorite.locationDisplay)
+                .filter { it.isNotBlank() }
+                .joinToString(" \u2022 ")
             if (subtitle.isNotBlank()) {
                 Text(
                     text = subtitle,
@@ -226,13 +183,11 @@ private fun RadioStationRow(
         }
 
         Spacer(modifier = Modifier.width(4.dp))
-        IconButton(onClick = onToggleFavorite) {
+        IconButton(onClick = onRemove) {
             Icon(
-                imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                contentDescription = stringResource(
-                    if (isFavorite) R.string.radio_fm_favorite_remove else R.string.radio_fm_favorite_add,
-                ),
-                tint = if (isFavorite) FavoriteHeart else MaterialTheme.colorScheme.onSurfaceVariant,
+                imageVector = Icons.Filled.Favorite,
+                contentDescription = stringResource(R.string.radio_fm_favorite_remove),
+                tint = FavoriteHeart,
             )
         }
         Icon(
@@ -241,6 +196,3 @@ private fun RadioStationRow(
         )
     }
 }
-
-/** Lo stesso rosa-rosso del cuore del player. */
-private val FavoriteHeart = Color(0xFFE91E63)

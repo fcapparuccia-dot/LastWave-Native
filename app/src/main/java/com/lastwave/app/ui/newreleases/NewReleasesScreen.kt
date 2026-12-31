@@ -1,6 +1,11 @@
 package com.lastwave.app.ui.newreleases
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.FilterChip
+import com.lastwave.app.data.music.NewReleaseCard
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -87,6 +92,7 @@ import com.lastwave.app.ui.player.PlayingWaveBars
 @Composable
 fun NewReleasesScreen(
     onBack: () -> Unit = {},
+    onOpenRelease: (String) -> Unit = {},
     viewModel: NewReleasesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -130,12 +136,18 @@ fun NewReleasesScreen(
                 onBack = onBack,
                 actions = {
                     HeaderActionIcon(Icons.Filled.Refresh, "Refresh", viewModel::refresh)
-                    HeaderActionIcon(Icons.Filled.Shuffle, "Shuffle all", viewModel::shuffle)
+                    if (state.tab == NewReleasesTab.SINGLES) {
+                        HeaderActionIcon(Icons.Filled.Shuffle, "Shuffle all", viewModel::shuffle)
+                    }
                 },
             )
             },
         ) { headerInset ->
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(top = headerInset)) {
+            NewReleasesTabs(
+                selected = state.tab,
+                onSelect = viewModel::setTab,
+            )
 
             Box(Modifier.fillMaxSize().safeHorizontalContentPadding()) {
                 Crossfade(
@@ -149,7 +161,7 @@ fun NewReleasesScreen(
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
-                                top = 16.dp + headerInset,
+                                top = 16.dp,
                                 bottom = 24.dp + LocalMiniPlayerScrollClearance.current + safeDrawingBottomPadding(),
                             ),
                             verticalArrangement = Arrangement.spacedBy(GroupGap),
@@ -166,6 +178,11 @@ fun NewReleasesScreen(
                             }
                         }
                     } else when {
+                        state.tab == NewReleasesTab.ALBUMS -> NewReleasesAlbums(
+                            albums = state.albums,
+                            onOpenRelease = onOpenRelease,
+                        )
+
                         state.error != null && state.tracks.isEmpty() -> {
                             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -217,7 +234,7 @@ fun NewReleasesScreen(
                             LazyColumn(
                                 state = listState,
                                 contentPadding = PaddingValues(
-                                    top = 10.dp + headerInset,
+                                    top = 10.dp,
                                     bottom = 24.dp + LocalMiniPlayerScrollClearance.current + safeDrawingBottomPadding(),
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(GroupGap),
@@ -390,6 +407,100 @@ fun NewReleasesScreen(
             },
             onDismiss = { menuTrack = null },
         )
+    }
+}
+
+/**
+ * La suddivisione della pagina: "Singoli" (i brani nuovi, uno per uno) e
+ * "Album" (le uscite nuove in album, ognuna da aprire nella sua pagina).
+ */
+@Composable
+private fun NewReleasesTabs(
+    selected: NewReleasesTab,
+    onSelect: (NewReleasesTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        NewReleasesTab.entries.forEach { tab ->
+            FilterChip(
+                selected = tab == selected,
+                onClick = { onSelect(tab) },
+                label = { Text(stringResource(tab.labelRes())) },
+                shape = RoundedCornerShape(12.dp),
+            )
+        }
+    }
+}
+
+@StringRes
+private fun NewReleasesTab.labelRes(): Int = when (this) {
+    NewReleasesTab.SINGLES -> R.string.nr_tab_singles
+    NewReleasesTab.ALBUMS -> R.string.nr_tab_albums
+}
+
+/** Le uscite nuove in album: una riga per album, che si apre nella sua pagina. */
+@Composable
+private fun NewReleasesAlbums(
+    albums: List<NewReleaseCard>,
+    onOpenRelease: (String) -> Unit,
+) {
+    if (albums.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    Icons.Filled.Album,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(44.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.nr_albums_empty), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        return
+    }
+    LazyColumn(
+        contentPadding = PaddingValues(
+            top = 10.dp,
+            bottom = 24.dp + LocalMiniPlayerScrollClearance.current + safeDrawingBottomPadding(),
+        ),
+        verticalArrangement = Arrangement.spacedBy(GroupGap),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        itemsIndexed(
+            items = albums,
+            key = { index, album -> "${album.browseId}:$index" },
+            contentType = { _, _ -> "new_release_album" },
+        ) { index, album ->
+            ExpressiveGroupTrackRow(
+                title = album.title,
+                subtitle = album.subtitle?.takeIf(String::isNotBlank)
+                    ?: album.label?.takeIf(String::isNotBlank)
+                    ?: stringResource(R.string.nr_tab_albums),
+                position = groupPositionFor(index, albums.size),
+                onClick = { onOpenRelease(album.browseId) },
+                modifier = Modifier.padding(horizontal = 16.dp),
+                leading = {
+                    ArtworkImage(
+                        name = album.title,
+                        artist = album.subtitle.orEmpty(),
+                        embeddedUrl = album.artworkUrl,
+                        fallbackIcon = Icons.Filled.Album,
+                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)),
+                    )
+                },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
     }
 }
 

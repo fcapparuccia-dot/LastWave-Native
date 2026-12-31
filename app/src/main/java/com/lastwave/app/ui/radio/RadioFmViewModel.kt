@@ -57,4 +57,19 @@ class RadioFmViewModel @Inject constructor(
             radioFavorites.toggle(RadioFavorite.fromStation(station))
         }
     }
+
+    /** Avvia lo stream di una stazione preferita: niente directory da rileggere. */
+    fun playFavorite(favorite: RadioFavorite) {
+        val track = favorite.toPlayableTrack()
+        viewModelScope.launch {
+            musicPlayer.playQueue(listOf(track), sourceLabel = "Radio FM")
+        }
+    }
+
+    /** Toglie la stazione dai preferiti (il cuore rosso della pagina preferiti). */
+    fun removeFavorite(favorite: RadioFavorite) {
+        viewModelScope.launch {
+            radioFavorites.set(favorite, saved = false)
+        }
+    }
 }

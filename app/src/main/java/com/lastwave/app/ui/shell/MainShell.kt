@@ -239,8 +239,9 @@ fun MainShell(
     onOpenSearch: () -> Unit,
     onOpenSearchQuery: (String) -> Unit,
     onOpenDiscover: () -> Unit,
-    onOpenGenres: () -> Unit,
+    onOpenMusicGenres: () -> Unit = {},
     onOpenMoods: () -> Unit = {},
+    onOpenQueue: (source: String, arg: String, title: String) -> Unit = { _, _, _ -> },
     onOpenListeningStats: () -> Unit = {},
     onOpenFriends: () -> Unit,
     onOpenFriendProfile: (username: String, displayName: String?, avatarUrl: String?) -> Unit = { _, _, _ -> },
@@ -436,9 +437,10 @@ fun MainShell(
                             onOpenRadioFm = onOpenRadioFm,
                             onOpenPodcasts = onOpenPodcasts,
                             onOpenNewReleases = onOpenNewReleases,
-                            onOpenGenres = onOpenGenres,
+                            onOpenMusicGenres = onOpenMusicGenres,
                             onOpenMoods = onOpenMoods,
                             onOpenFeedPlaylist = onOpenFeedPlaylist,
+                            onOpenQueue = onOpenQueue,
                         )
                         MainTab.STATS -> HomeScreen(
                             onOpenSettings = onOpenSettings,

@@ -2,6 +2,7 @@ package com.lastwave.app.data.newreleases
 
 import com.lastwave.app.data.feed.FeedRepository
 import com.lastwave.app.data.music.InnerTubeMusicApi
+import com.lastwave.app.data.music.NewReleasesCollections
 import com.lastwave.app.data.music.YouTubeMusicTrack
 import com.lastwave.app.data.music.YouTubePlaylistSummary
 import com.lastwave.app.playback.PlayableTrack
@@ -63,6 +64,18 @@ class NewReleasesRepository @Inject constructor(
     }
 
     suspend fun reset() = mutex.withLock { clear() }
+
+    /**
+     * Le uscite nuove divise tra singoli e album, come le mostra la pagina
+     * "Nuove uscite": YouTube Music le elenca nella stessa griglia e solo
+     * l'etichetta localizzata le distingue (vedi
+     * [NewReleasesCollections.splitCards]). Non passa dal mutex delle pagine di
+     * brani: è una lettura a sé, e un errore restituisce l'insieme vuoto invece
+     * di far fallire la pagina.
+     */
+    suspend fun fetchCollections(limit: Int = 40): NewReleasesCollections =
+        runCatching { innerTube.fetchNewReleasesCollections(limit = limit) }
+            .getOrDefault(NewReleasesCollections())
 
     suspend fun fetchInitialBatch(): List<YouTubeMusicTrack> = mutex.withLock {
         clear()

@@ -50,6 +50,22 @@ data class RadioFavorite(
         radioStationUuid = stationUuid,
     )
 
+    val locationDisplay: String
+        get() = countryCode?.takeIf { it.isNotBlank() }.orEmpty()
+
+    /**
+     * Lo stesso filtro di [RadioStation.matchesSearch], sulle sole informazioni
+     * salvate col cuore: nome, genere e paese. Serve alla ricerca della pagina
+     * delle stazioni preferite, che non rilegge la directory.
+     */
+    fun matchesSearch(query: String): Boolean {
+        val needle = query.trim()
+        if (needle.isEmpty()) return true
+        return name.contains(needle, ignoreCase = true) ||
+            genre.contains(needle, ignoreCase = true) ||
+            locationDisplay.contains(needle, ignoreCase = true)
+    }
+
     companion object {
         fun fromStation(station: RadioStation) = RadioFavorite(
             stationUuid = station.stationUuid,

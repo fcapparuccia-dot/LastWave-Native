@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -53,10 +53,14 @@ internal val HomeShortcutTileMinHeight = 96.dp
 /** Gap between rows and between tiles, 16 dp on both axes. */
 internal val HomeShortcutGap = 16.dp
 
+/** Tiles per row of the grid. */
+internal const val HomeShortcutColumns = 3
+
 /**
- * Rows the grid draws: three 3-tile rows plus the full-width "Moods & genres"
- * row. Keep in sync with [rememberHomeShortcuts], which is what actually
- * decides how many rows `chunked(3)` produces.
+ * Rows the grid draws: three full 3-tile rows plus the last one that only
+ * carries the "Generi Mood" tile in its first slot, with the two slots to its
+ * right left open for the shortcuts that may come next. Keep in sync with
+ * [rememberHomeShortcuts]: it is the shortcut count that decides the rows.
  */
 internal const val HomeShortcutRows = 4
 
@@ -80,7 +84,8 @@ internal data class HomeShortcut(
 /**
  * The grid in tap order: Libreria, Radio FM, Podcast, Creato per te, Di
  * tendenza, Nuove uscite, Ascoltati di recente, Infinity, Generi Musicali, and
- * the tenth "Moods & genres" tile, which ends up alone on the fourth row.
+ * the tenth "Generi Mood" tile, which lands under "Ascoltati di recente" with
+ * the other two slots of its row left open.
  */
 @Composable
 internal fun rememberHomeShortcuts(): List<HomeShortcut> {
@@ -143,13 +148,13 @@ internal fun rememberHomeShortcuts(): List<HomeShortcut> {
                 container = Color(0xFFB32B21),
                 content = Color(0xFFFFF0EE),
             ),
-            // Tenth tile. It is alone on its row, so the grid stretches it over
-            // the whole width (see `wide` in HomeShortcutTile). Icon and label
-            // are the ones of the screen it opens (the moods table of
-            // MoodChipsScreen, which titles itself with the same string), so
-            // tile and page title read the same in every language.
+            // Tenth tile. It keeps the size of every other shortcut: the grid
+            // gives it the first slot of the fourth row (right under "Ascoltati
+            // di recente") and leaves the two slots beside it empty for the
+            // shortcuts that may come next. Its label names the table it opens,
+            // the moods/genres screen of MoodChipsScreen.
             HomeShortcut(
-                label = R.string.moods_title,
+                label = R.string.home_shortcut_moods,
                 icon = Icons.Filled.Mood,
                 container = Color(0xFF3D47A8),
                 content = Color(0xFFEDEFFF),
@@ -165,19 +170,12 @@ internal fun rememberHomeShortcuts(): List<HomeShortcut> {
  * grows to fill its row and icon and label follow (never past 32 dp / 17 sp),
  * so the same composable works both in the elastic grid and in the scrolling
  * fallback.
- *
- * [wide] is for the tile that ends up alone on its row ("Moods & genres"): it
- * keeps the same surface, rim and padding, but lays icon and label out as a
- * banner — icon at the left (aligned with the icons of the rows above), label
- * beside it, both vertically centred — instead of a Column over a lot of empty
- * width.
  */
 @Composable
 internal fun HomeShortcutTile(
     shortcut: HomeShortcut,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    wide: Boolean = false,
 ) {
     val shape = RoundedCornerShape(18.dp)
     BoxWithConstraints(
@@ -210,54 +208,49 @@ internal fun HomeShortcutTile(
             fontSize = labelSize.sp,
             lineHeight = (labelSize * 1.25f).sp,
         )
-        if (wide) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(tilePadding),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    imageVector = shortcut.icon,
-                    contentDescription = null, // the label beside it already describes the tile
-                    tint = shortcut.content,
-                    modifier = Modifier.size(iconSize),
-                )
-                Text(
-                    text = stringResource(shortcut.label),
-                    style = labelStyle,
-                    color = shortcut.content,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(tilePadding),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Icon(
-                    imageVector = shortcut.icon,
-                    contentDescription = null, // the label below already describes the tile
-                    tint = shortcut.content,
-                    modifier = Modifier.size(iconSize),
-                )
-                Text(
-                    text = stringResource(shortcut.label),
-                    style = labelStyle,
-                    color = shortcut.content,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        Column(
+            modifier = Modifier.fillMaxSize().padding(tilePadding),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Icon(
+                imageVector = shortcut.icon,
+                contentDescription = null, // the label below already describes the tile
+                tint = shortcut.content,
+                modifier = Modifier.size(iconSize),
+            )
+            Text(
+                text = stringResource(shortcut.label),
+                style = labelStyle,
+                color = shortcut.content,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
 /**
+ * Rows of the grid, [HomeShortcutColumns] slots each: a slot holds the index of
+ * the shortcut that fills it, or null for a slot left empty. A partly filled
+ * last row keeps its empty slots, so the tiles it does have keep the size of
+ * every other tile instead of stretching over the whole row.
+ */
+internal fun homeShortcutGridRows(count: Int): List<List<Int?>> {
+    if (count <= 0) return emptyList()
+    val rows = (count + HomeShortcutColumns - 1) / HomeShortcutColumns
+    return List(rows) { row ->
+        List(HomeShortcutColumns) { column -> row * HomeShortcutColumns + column }
+            .map { index -> index.takeIf { it < count } }
+    }
+}
+
+/**
  * The grid, 16 dp between tiles; [onShortcutClick] receives the index 0..9 in
- * [rememberHomeShortcuts] order. Rows are `chunked(3)`, so the tenth tile lands
- * alone on the last row and takes the whole width (`wide`), as a banner under
- * the 3 × 3 block.
+ * [rememberHomeShortcuts] order. Rows always carry [HomeShortcutColumns] slots
+ * (see [homeShortcutGridRows]): the tenth tile, "Generi Mood", sits in the
+ * first slot of the fourth row — right under "Ascoltati di recente" — and the
+ * two slots beside it stay empty, each one the size of a tile, ready for
+ * whatever shortcut comes next.
  *
  * With [fillHeight] the rows are `weight(1f)` and the grid takes the height it
  * is given (it has to be measured by a bounded parent, as `Modifier.weight(1f)`
@@ -265,7 +258,7 @@ internal fun HomeShortcutTile(
  * tall, which is what the scrolling fallback needs (weights cannot be measured
  * against an infinite height).
  *
- * The grid is built by hand (`chunked(3)` + `Row`s) instead of a
+ * The grid is built by hand (`Row`s of weighted slots) instead of a
  * `LazyVerticalGrid` so it can live inside the Home column, and the 16 dp gaps
  * are deliberate: rows and columns are weighted, so widening the gap shrinks
  * the tiles and lightens the grid.
@@ -278,22 +271,25 @@ internal fun HomeShortcutGrid(
     shortcuts: List<HomeShortcut> = rememberHomeShortcuts(),
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(HomeShortcutGap)) {
-        shortcuts.chunked(3).forEachIndexed { rowIndex, rowItems ->
+        homeShortcutGridRows(shortcuts.size).forEach { slots ->
             Row(
                 modifier = Modifier
                     .then(if (fillHeight) Modifier.weight(1f) else Modifier.height(HomeShortcutTileMinHeight))
                     .fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(HomeShortcutGap),
             ) {
-                rowItems.forEachIndexed { columnIndex, shortcut ->
-                    HomeShortcutTile(
-                        shortcut = shortcut,
-                        onClick = { onShortcutClick(rowIndex * 3 + columnIndex) },
-                        // A row with a single tile is the last one: the tile
-                        // spans the full width instead of a third of it.
-                        wide = rowItems.size == 1,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
+                slots.forEach { index ->
+                    if (index == null) {
+                        // Empty slot: it keeps its share of the row (and its
+                        // gap), so the tiles beside it do not grow.
+                        Spacer(Modifier.weight(1f).fillMaxHeight())
+                    } else {
+                        HomeShortcutTile(
+                            shortcut = shortcuts[index],
+                            onClick = { onShortcutClick(index) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
                 }
             }
         }

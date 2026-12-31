@@ -658,9 +658,11 @@
     <string name="home_play">Riproduci</string>
     <string name="home_mix">Mix</string>
     <string name="home_search_hint">Cerca in LastWave</string>
+    <string name="home_search_search_for">Cerca \"%1$s\"</string>
     <string name="home_shortcut_for_you">Creato per te</string>
     <string name="home_shortcut_infinity">Infinity</string>
     <string name="home_shortcut_genres">Generi Musicali</string>
+    <string name="home_shortcut_moods">Generi Mood</string>
 
     <!-- Generate -->
     <string name="gen_mode_top">Brani top</string>
@@ -1089,6 +1091,15 @@
     <string name="nr_empty">Nessuna nuova uscita trovata</string>
     <string name="nr_empty_hint">Scorri verso il basso o tocca aggiorna per controllare di nuovo.</string>
     <string name="nr_more_fail">Impossibile caricare altre uscite. Riprova</string>
+    <string name="nr_tab_singles">Singoli</string>
+    <string name="nr_tab_albums">Album</string>
+    <string name="nr_albums_empty">Nessun nuovo album trovato</string>
+
+    <!-- Section queue -->
+    <string name="queue_shuffle_play">Riproduzione casuale</string>
+    <string name="queue_loading">Caricamento della coda</string>
+    <string name="queue_empty">Nessun brano da riprodurre al momento.</string>
+    <string name="queue_load_failed">Impossibile caricare questa coda. Riprova.</string>
 
     <!-- Genres -->
     <string name="ge_title">I tuoi generi</string>
@@ -1464,6 +1475,10 @@
     <string name="radio_fm_no_results">Nessuna stazione corrisponde alla ricerca.</string>
     <string name="radio_fm_favorite_add">Aggiungi alle stazioni preferite</string>
     <string name="radio_fm_favorite_remove">Rimuovi dalle stazioni preferite</string>
+    <string name="radio_fm_add_station">Aggiungi stazione</string>
+    <string name="radio_fm_all_stations">Tutte le stazioni</string>
+    <string name="radio_fm_favorites_empty">Nessuna stazione preferita</string>
+    <string name="radio_fm_favorites_empty_hint">Apri l\'elenco delle stazioni e tocca il cuore su quelle che preferisci: le ritrovi qui.</string>
 
     <!-- moods_screen.xml (default in values/moods_screen.xml): the tenth Home
          tile and the screen it opens read the same title. -->

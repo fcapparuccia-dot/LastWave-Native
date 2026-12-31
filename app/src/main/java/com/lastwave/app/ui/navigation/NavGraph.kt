@@ -301,11 +301,20 @@ fun LastWaveNavHost(
                     navController.navigate(Screen.Search.createRoute(query))
                 },
                 onOpenDiscover = { navController.navigate(Screen.Discover.route) },
-                onOpenGenres = { navController.navigate(Screen.Genres.route) },
+                // Il riquadro "Generi Musicali" della Home: i dodici generi come
+                // riquadri, ognuno apre la coda del suo genere. La schermata dei
+                // generi d'ascolto (Genres) resta raggiungibile dal menu "Esplora
+                // questo genere" e dalle statistiche.
+                onOpenMusicGenres = { navController.navigate(Screen.MusicGenres.route) },
                 onOpenMoods = {
-                    // The Home grid's "Mood e generi" tile: the entries of the old
+                    // The Home grid's "Generi Mood" tile: the entries of the old
                     // chip row (minus "All" and Podcast) as a table of coloured tiles.
                     navController.navigate(Screen.MoodChips.route)
+                },
+                // "Creato per te", "Di tendenza" e "Infinity" non avviano più la
+                // musica: aprono la pagina della coda della sezione.
+                onOpenQueue = { source, arg, title ->
+                    navController.navigate(Screen.SectionQueue.createRoute(source, arg, title))
                 },
                 onOpenListeningStats = { navController.navigate(Screen.ListeningStats.route) },
                 onOpenFriends = { navController.navigate(Screen.Friends.route) },
@@ -655,6 +664,54 @@ fun LastWaveNavHost(
             PredictiveBackScreen(onBack = { navController.safePopBackStack(backStackEntry) }) {
                 com.lastwave.app.ui.newreleases.NewReleasesScreen(
                     onBack = { navController.safePopBackStack(backStackEntry) },
+                    onOpenRelease = { browseId ->
+                        navController.navigate(Screen.FeedPlaylistDetail.createRoute(browseId))
+                    },
+                )
+            }
+        }
+
+        // Il riquadro "Generi Musicali" della Home: i dodici generi come
+        // riquadri; ognuno apre la coda del suo genere (SectionQueue).
+        composable(Screen.MusicGenres.route) { backStackEntry ->
+            PredictiveBackScreen(onBack = { navController.safePopBackStack(backStackEntry) }) {
+                com.lastwave.app.ui.genres.MusicGenresScreen(
+                    onBack = { navController.safePopBackStack(backStackEntry) },
+                    onOpenGenre = { label, tag ->
+                        navController.navigate(
+                            Screen.SectionQueue.createRoute(
+                                source = com.lastwave.app.ui.queue.QueueSources.GENRE,
+                                arg = tag,
+                                title = label,
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+
+        // La pagina della coda di una sezione della Home ("Creato per te", "Di
+        // tendenza", "Infinity") o di un genere: l'elenco dei brani con il
+        // pulsante "Riproduzione casuale".
+        composable(
+            route = Screen.SectionQueue.route,
+            arguments = listOf(
+                androidx.navigation.navArgument("source") {
+                    type = androidx.navigation.NavType.StringType
+                },
+                androidx.navigation.navArgument("arg") {
+                    type = androidx.navigation.NavType.StringType
+                    defaultValue = ""
+                },
+                androidx.navigation.navArgument("title") {
+                    type = androidx.navigation.NavType.StringType
+                    defaultValue = ""
+                },
+            ),
+        ) { backStackEntry ->
+            PredictiveBackScreen(onBack = { navController.safePopBackStack(backStackEntry) }) {
+                com.lastwave.app.ui.queue.SectionQueueScreen(
+                    onBack = { navController.safePopBackStack(backStackEntry) },
                 )
             }
         }
@@ -858,9 +915,24 @@ fun LastWaveNavHost(
             }
         }
 
+        // Il riquadro "Radio FM" della Home: solo le stazioni preferite, con il
+        // pulsante "Aggiungi stazione" che apre la directory completa.
         composable(Screen.RadioFm.route) { backStackEntry ->
             PredictiveBackScreen(onBack = { navController.safePopBackStack(backStackEntry) }) {
-                RadioFmScreen()
+                RadioFmScreen(
+                    onBack = { navController.safePopBackStack(backStackEntry) },
+                    onAddStation = { navController.navigate(Screen.RadioStations.route) },
+                )
+            }
+        }
+
+        // La directory completa delle stazioni FM: si cerca, si ascolta e si
+        // mette il cuore, che le porta nella pagina delle preferite.
+        composable(Screen.RadioStations.route) { backStackEntry ->
+            PredictiveBackScreen(onBack = { navController.safePopBackStack(backStackEntry) }) {
+                com.lastwave.app.ui.radio.RadioStationsScreen(
+                    onBack = { navController.safePopBackStack(backStackEntry) },
+                )
             }
         }
 

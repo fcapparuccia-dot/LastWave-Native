@@ -46,9 +46,26 @@ sealed class Screen(val route: String) {
     data object NewReleases : Screen("new_releases")
     data object Podcasts : Screen("podcasts")
 
-    // The Home grid's "Mood e generi" tile: the entries of the old chip row (minus
+    // The Home grid's "Generi Musicali" tile: the twelve genre tiles (Pop, Rock,
+    // Hip Hop, …), each one opening the queue of its genre.
+    data object MusicGenres : Screen("music_genres")
+
+    // The Home grid's "Generi Mood" tile: the entries of the old chip row (minus
     // "All" and Podcast) as a table of coloured tiles.
     data object MoodChips : Screen("mood_chips")
+
+    // The queue page of a Home section ("Creato per te", "Di tendenza",
+    // "Infinity") or of a genre tile: every track of that section, with the
+    // "Riproduzione casuale" button. [source] is one of QueueSources; [arg] is
+    // the My Mix playlist id or the genre tag, [title] the page's heading.
+    data object SectionQueue : Screen("section_queue/{source}?arg={arg}&title={title}") {
+        fun createRoute(source: String, arg: String = "", title: String = ""): String {
+            val encSource = encodeArg(source)
+            val encArg = encodeArg(arg)
+            val encTitle = encodeArg(title)
+            return "section_queue/$encSource?arg=$encArg&title=$encTitle"
+        }
+    }
 
     // The pre-grid Home feed opened straight on one YouTube Music condition chip
     // with the chip row hidden (the Home grid's "Podcast" tile opens the Podcasts
@@ -60,6 +77,10 @@ sealed class Screen(val route: String) {
             "feed_chip/${encodeArg(chip)}?params=${encodeArg(params)}"
     }
     data object RadioFm : Screen("radio_fm")
+
+    // La directory completa delle stazioni FM, aperta dal pulsante "Aggiungi
+    // stazione" della pagina Radio FM (che elenca solo le preferite).
+    data object RadioStations : Screen("radio_stations")
     data object PodcastShow : Screen("podcast_show/{showId}") {
         fun createRoute(showId: String) = "podcast_show/${encodeArg(showId)}"
     }

@@ -63,7 +63,7 @@ internal const val CHIP_TILE_MIN_CONTRAST = 4.5f
  * minus "All" (drawn by the row itself, not a chip) and Podcast (it has the
  * tile and the sub-menu of its own) — as a table of tiles, one colour each.
  *
- * The Home grid opens it from the "Mood e generi" tile, and [onOpenChip] gets
+ * The Home grid opens it from the "Generi Mood" tile, and [onOpenChip] gets
  * the tapped chip so it can be opened exactly like tapping it in the old row
  * did.
  */
@@ -101,7 +101,7 @@ fun MoodChipsScreen(
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 itemsIndexed(chips, key = { index, chip -> "$index:${chip.title}" }) { index, chip ->
-                    MoodChipTile(
+                    ChipGridTile(
                         title = chip.title,
                         color = chipGridColor(index, chips.size),
                         onClick = { onOpenChip(chip) },
@@ -126,9 +126,12 @@ fun MoodChipsScreen(
  * chip title centred in bold. Deliberately unlike a Home shortcut tile (which
  * is rounded, shadowed, spaced out and carries an icon): no corners, no shadow,
  * no rim, no icon, and its own colour instead of the Material scheme's.
+ *
+ * Shared with the "Generi Musicali" screen, whose genre tiles are the same kind
+ * of cell (see `MusicGenresScreen`).
  */
 @Composable
-private fun MoodChipTile(
+internal fun ChipGridTile(
     title: String,
     color: Color,
     onClick: () -> Unit,

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -69,6 +70,7 @@ import com.lastwave.app.ui.common.LocalAmbientAnimationsActive
 import com.lastwave.app.ui.common.headerGlassWash
 import com.lastwave.app.ui.feed.FeedUiState
 import com.lastwave.app.ui.feed.FeedViewModel
+import com.lastwave.app.ui.queue.QueueSources
 import com.lastwave.app.ui.shell.FloatingNavDefaults
 import com.lastwave.app.ui.theme.LayerBackdrop
 import com.lastwave.app.ui.theme.LocalLiquidGlass
@@ -84,26 +86,32 @@ import java.util.Locale
 /**
  * The Home tab of the bottom bar (MainTab.FEED), replacing the old feed on this
  * tab: a fixed layout with no scrolling list — top bar (account button +
- * search field), greeting with today's date and the shortcut grid (3 × 3 plus
- * the full-width "Moods & genres" banner as last row). There is no player bar
- * of its own: the dock's mini player (PlayerHost) already sits above the
- * bottom bar, so a second one here would only duplicate it and eat the height
- * the fourth row needs. Design notes and rationale live in
- * `lastwave-home-draft/` (pieces 1–6).
+ * search field), greeting with today's date and the shortcut grid (three rows
+ * of three tiles plus the "Generi Mood" tile in the first slot of the fourth
+ * one, with the two slots beside it left open). There is no player bar of its
+ * own: the dock's mini player (PlayerHost) already sits above the bottom bar,
+ * so a second one here would only duplicate it and eat the height the fourth
+ * row needs. Design notes and rationale live in `lastwave-home-draft/`
+ * (pieces 1–6).
  *
  * Every control is wired to something that already exists:
  *
- *  - account button → Settings; search field → Search (typed text is handed
- *    over as the query, the mic reuses the system recognizer like Search does);
- *  - Libreria → Playlists tab; Radio FM, Nuove uscite, Generi e Ascoltati di
- *    recente → the same routes the old feed tiles opened;
- *  - Moods & genres → the old chip row's entries (minus All and Podcast) as a
+ *  - account button → Settings; search field → Search, with the live
+ *    suggestions shown right under the bar while typing (the keyboard's
+ *    search key and the mic hand the text over as the query);
+ *  - Libreria → Playlists tab; Radio FM → the favorites page of the radio (the
+ *    full station list is its "Aggiungi stazione" button); Nuove uscite →
+ *    the new releases page, split into singles and albums; Ascoltati di
+ *    recente → the recently played page;
+ *  - Generi Mood → the old chip row's entries (minus All and Podcast) as a
  *    table of differently coloured tiles, each one opening its chip;
+ *  - Generi Musicali → the twelve genre tiles, each one opening the queue of
+ *    its genre;
  *  - Podcast → the old Home feed opened on the Podcasts chip, chip row hidden:
  *    the podcast sub-menu the chip used to open;
- *  - Creato per te → the user's My Mix playlist when there is one, otherwise
- *    the infinite radio; Di tendenza → the charts queue from the top; Infinity
- *    → the infinite radio (same actions the old "My Mix" tile had).
+ *  - Creato per te, Di tendenza, Infinity → their queue page: the whole list
+ *    of tracks of that section with the "Riproduzione casuale" button.
+ *    Tapping the tile never starts music by itself.
  *
  * If the screen is too short for the grid (four 96 dp rows plus the greeting)
  * the grid becomes vertically scrollable instead of squeezing the tiles
@@ -121,14 +129,32 @@ fun HomeTabScreen(
     onOpenRadioFm: () -> Unit,
     onOpenPodcasts: () -> Unit,
     onOpenNewReleases: () -> Unit,
-    onOpenGenres: () -> Unit,
+    onOpenMusicGenres: () -> Unit,
     onOpenMoods: () -> Unit,
     onOpenFeedPlaylist: (String) -> Unit,
+    onOpenQueue: (source: String, arg: String, title: String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: FeedViewModel = hiltViewModel(),
+    searchViewModel: HomeSearchViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    var searchFocused by remember { mutableStateOf(false) }
+    // Labels the queue pages are titled with: the tile's own label, so the page
+    // the tile opens reads the same in every language.
+    val madeForYouLabel = stringResource(R.string.home_shortcut_for_you)
+    val trendingLabel = stringResource(R.string.feed_trending)
+    val infinityLabel = stringResource(R.string.home_shortcut_infinity)
+    // Every way out of the field (keyboard search key, a suggestion, the voice
+    // result) leaves it empty, so coming back to the Home never shows the old
+    // query with its suggestions still open.
+    val submitSearch: (String) -> Unit = { text ->
+        if (text.isBlank()) onOpenSearch() else onOpenSearchQuery(text.trim())
+        searchViewModel.clear()
+        searchFocused = false
+        query = ""
+    }
 
     val background = MaterialTheme.colorScheme.background
     var topBarHeightPx by remember { mutableIntStateOf(0) }
@@ -156,30 +182,31 @@ fun HomeTabScreen(
             1 -> onOpenRadioFm()
             2 -> onOpenPodcasts()
             3 -> {
-                // "Creato per te" is the old "My Mix" tile: play the user's My
-                // Mix playlist when the feed has one, otherwise start the
-                // infinite radio.
+                // "Creato per te" no longer starts playback: it opens the queue
+                // page of the user's My Mix, where every track is listed and the
+                // "Riproduzione casuale" button starts the shuffled queue.
                 val myMix = uiState.activeFeed().quickTiles.firstOrNull {
                     it.collection == "my_mix" || it.title.equals("My Mix", ignoreCase = true)
                 }
-                val mixId = myMix?.playlistId
-                if (myMix != null && !mixId.isNullOrBlank()) {
-                    viewModel.playPlaylistById(mixId, myMix.title)
-                } else {
-                    viewModel.playInfiniteRadio()
-                }
+                onOpenQueue(
+                    QueueSources.MY_MIX,
+                    myMix?.playlistId.orEmpty(),
+                    myMix?.title?.takeIf { it.isNotBlank() } ?: madeForYouLabel,
+                )
             }
             4 -> {
-                // "Di tendenza": the charts queue from the top.
-                val charts = uiState.activeFeed().charts
-                if (charts.isNotEmpty()) {
-                    viewModel.playTracksQueue(charts, startIndex = 0, sourceLabel = "Top Charts")
-                }
+                // "Di tendenza": the charts queue, listed on its own page instead
+                // of playing from the top straight away.
+                onOpenQueue(QueueSources.CHARTS, "", trendingLabel)
             }
             5 -> onOpenNewReleases()
             6 -> onOpenFeedPlaylist("yt_recent")
-            7 -> viewModel.playInfiniteRadio()
-            8 -> onOpenGenres()
+            7 -> {
+                // "Infinity": the infinite radio pool on its queue page, not a
+                // random track started by the tap.
+                onOpenQueue(QueueSources.INFINITY, "", infinityLabel)
+            }
+            8 -> onOpenMusicGenres()
             9 -> onOpenMoods()
         }
     }
@@ -224,12 +251,13 @@ fun HomeTabScreen(
 
         HomeTopBar(
             query = query,
-            onQueryChange = { query = it },
-            onSearch = { if (query.isBlank()) onOpenSearch() else onOpenSearchQuery(query.trim()) },
-            onVoiceResult = { spoken ->
-                query = spoken
-                onOpenSearchQuery(spoken)
+            onQueryChange = { text ->
+                query = text
+                searchViewModel.onQueryChange(text)
             },
+            onSearch = { submitSearch(query) },
+            onFocusChanged = { searchFocused = it },
+            onVoiceResult = { spoken -> submitSearch(spoken) },
             onOpenSettings = onOpenSettings,
             avatarUrl = uiState.avatarUrl,
             backdrop = barBackdrop,
@@ -241,6 +269,22 @@ fun HomeTabScreen(
                 .statusBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp),
         )
+
+        // The live suggestions of the field, drawn over the grid right under
+        // the bar while the user types (see HomeSearchSuggestions): no more
+        // waiting for the whole word and the keyboard's search key to see them.
+        if (searchFocused && query.isNotBlank()) {
+            HomeSearchSuggestions(
+                state = searchState,
+                query = query,
+                onPick = { text -> submitSearch(text) },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topBarHeight + 6.dp)
+                    .padding(horizontal = 16.dp)
+                    .widthIn(max = 620.dp),
+            )
+        }
     }
 }
 
@@ -310,6 +354,7 @@ private fun HomeTopBar(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onFocusChanged: (Boolean) -> Unit,
     onVoiceResult: (String) -> Unit,
     onOpenSettings: () -> Unit,
     avatarUrl: String?,
@@ -375,6 +420,7 @@ private fun HomeTopBar(
             query = query,
             onQueryChange = onQueryChange,
             onSearch = onSearch,
+            onFocusChanged = onFocusChanged,
             onVoiceResult = onVoiceResult,
             backdrop = backdrop,
             modifier = Modifier.weight(1f),
@@ -399,6 +445,7 @@ private fun HomeSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onFocusChanged: (Boolean) -> Unit,
     onVoiceResult: (String) -> Unit,
     backdrop: LayerBackdrop?,
     modifier: Modifier = Modifier,
@@ -429,7 +476,10 @@ private fun HomeSearchField(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .onFocusChanged { focused = it.isFocused },
+            .onFocusChanged {
+                focused = it.isFocused
+                onFocusChanged(it.isFocused)
+            },
         decorationBox = { innerTextField ->
             Row(
                 modifier = Modifier

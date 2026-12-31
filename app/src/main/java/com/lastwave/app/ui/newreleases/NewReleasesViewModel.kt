@@ -3,6 +3,7 @@ package com.lastwave.app.ui.newreleases
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lastwave.app.data.music.NewReleaseCard
 import com.lastwave.app.data.music.YouTubeMusicTrack
 import com.lastwave.app.data.newreleases.NewReleasesRepository
 import com.lastwave.app.playback.MusicPlayer
@@ -14,14 +15,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** Le due metà della pagina "Nuove uscite": i singoli e gli album. */
+enum class NewReleasesTab { SINGLES, ALBUMS }
 
 @Immutable
 data class NewReleasesUiState(
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
     val tracks: List<YouTubeMusicTrack> = emptyList(),
+    val albums: List<NewReleaseCard> = emptyList(),
+    val tab: NewReleasesTab = NewReleasesTab.SINGLES,
     val error: String? = null,
     val isRefreshing: Boolean = false,
     val endReached: Boolean = false,
@@ -46,20 +53,32 @@ class NewReleasesViewModel @Inject constructor(
 
     fun refresh() = reload(refreshing = true)
 
+    /** Passa da una metà all'altra della pagina: "Singoli" o "Album". */
+    fun setTab(tab: NewReleasesTab) {
+        _uiState.update { if (it.tab == tab) it else it.copy(tab = tab) }
+    }
+
     private fun reload(refreshing: Boolean) {
         loadJob?.cancel()
         _uiState.update { it.copy(isLoading = it.tracks.isEmpty(), isRefreshing = refreshing,
             isLoadingMore = false, error = null, endReached = false) }
         loadJob = viewModelScope.launch {
+            // Le due letture partono insieme: le uscite divise in singoli e
+            // album non devono aspettare la prima pagina di brani.
+            val collections = async { repository.fetchCollections(COLLECTION_LIMIT) }
             try {
                 val tracks = repository.fetchInitialBatch()
+                val releases = collections.await()
                 _uiState.update { it.copy(isLoading = false, isRefreshing = false,
-                    tracks = tracks, endReached = !repository.hasMore,
+                    tracks = tracks, albums = releases.albums,
+                    endReached = !repository.hasMore,
                     error = if (tracks.isEmpty()) "No new releases available right now." else null) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                val releases = collections.await()
                 _uiState.update { it.copy(isLoading = false, isRefreshing = false,
+                    albums = releases.albums,
                     error = error.message ?: "Couldn't load new releases. Tap Retry.") }
             }
         }
@@ -122,4 +141,9 @@ class NewReleasesViewModel @Inject constructor(
         videoId = videoId.takeIf(String::isNotBlank),
         durationMs = durationSeconds?.takeIf { it > 0 }?.times(1_000L),
     )
+
+    private companion object {
+        /** Cards per shelf: enough to scroll, few enough for two browse calls. */
+        const val COLLECTION_LIMIT = 40
+    }
 }
