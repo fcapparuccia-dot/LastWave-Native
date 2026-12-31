@@ -236,8 +236,12 @@ class AndroidAutoMediaLibrary @Inject constructor(
             parentId.startsWith(ARTIST_PLAYLIST_PREFIX) -> artistPlaylistChildren(parentId)
             parentId == LIBRARY_PODCASTS_ID -> podcastShowItems()
             parentId.startsWith(PODCAST_SHOW_PREFIX) -> podcastShowChildren(parentId)
-            parentId == RADIO_FM_ID -> radioItems()
+            // Il riquadro "Radio FM" apre la pagina del telefono: in cima il
+            // pulsante "Aggiungi stazioni", sotto le sole stazioni col cuore.
+            // La directory completa sta dietro quel pulsante, non sul riquadro.
+            parentId == RADIO_FM_ID -> radioFavoritesPage()
             parentId == RADIO_FAVORITES_ID -> radioFavoriteItems()
+            parentId == RADIO_DIRECTORY_ID -> radioItems()
             parentId.startsWith(RADIO_STATION_PREFIX) -> emptyList()
             parentId == QUEUE_ID -> state.queue.mapIndexed(::queueTrackItem)
             parentId == CHARTS_ID -> {
@@ -1044,7 +1048,7 @@ class AndroidAutoMediaLibrary @Inject constructor(
         HomeTile(
             mediaId = RADIO_FM_ID,
             title = "Radio FM",
-            subtitle = "Stazioni FM italiane in diretta",
+            subtitle = RADIO_TILE_SUBTITLE,
             iconRes = com.lastwave.app.R.drawable.ic_car_tile_radio,
             container = 0xFF0A7285.toInt(),
             content = 0xFFE8FBFF.toInt(),
@@ -1185,8 +1189,9 @@ class AndroidAutoMediaLibrary @Inject constructor(
 
     private suspend fun browseGroupItems(): List<MediaBrowserCompat.MediaItem> = buildList {
         // La radio FM non è un genere: sta in cima a Sfoglia, dove il guidatore
-        // la trova senza scorrere l'intero elenco di mood.
-        add(browsableItem(RADIO_FM_ID, "Radio FM", "Stazioni FM italiane in diretta"))
+        // la trova senza scorrere l'intero elenco di mood. Apre la stessa pagina
+        // del riquadro della Home: preferite col pulsante "Aggiungi stazioni".
+        add(browsableItem(RADIO_FM_ID, "Radio FM", RADIO_TILE_SUBTITLE))
         // Indexed on the unfiltered list: the media id carries that index, so
         // skipping an empty group here must not renumber the others.
         moodGroups().withIndex()
@@ -1374,7 +1379,31 @@ class AndroidAutoMediaLibrary @Inject constructor(
         )
     }
 
-    /** One row per Italian FM station from the directory; tap starts the stream. */
+    /**
+     * La pagina "Radio FM" del riquadro della Home: la stessa del telefono
+     * (`ui/radio/RadioFmScreen.kt`). In cima il pulsante **Aggiungi stazioni**,
+     * sotto le sole stazioni col cuore. Android Auto non ha bottoni dentro una
+     * lista, quindi il pulsante è una riga sfogliabile: il tap apre la directory
+     * completa ([RADIO_DIRECTORY_ID]) e la freccia dell'host riporta qui.
+     */
+    private suspend fun radioFavoritesPage(): List<MediaBrowserCompat.MediaItem> = buildList {
+        add(
+            actionItem(
+                mediaId = RADIO_DIRECTORY_ID,
+                title = "Aggiungi stazioni",
+                subtitle = "Tutte le stazioni FM italiane",
+                iconRes = com.lastwave.app.R.drawable.ic_car_tile_radio,
+                browsable = true,
+            ),
+        )
+        addAll(radioFavoriteItems())
+    }
+
+    /**
+     * One row per Italian FM station from the directory; tap starts the stream.
+     * Si apre da **Aggiungi stazioni**: la directory sono centinaia di stazioni e
+     * il riquadro della Home porta alle preferite, come sul telefono.
+     */
     private suspend fun radioItems(): List<MediaBrowserCompat.MediaItem> =
         runCatching { radioRepository.getItalianStations() }.getOrDefault(emptyList())
             // La browse list dell'auto arriva tutta in un colpo via IPC: mille
@@ -2491,10 +2520,14 @@ class AndroidAutoMediaLibrary @Inject constructor(
         const val LIBRARY_ALBUMS_ID = "category:library:albums"
         const val LIBRARY_ARTISTS_ID = "category:library:artists"
         private const val LIBRARY_PODCASTS_ID = "category:library:podcasts"
-        /** Top-level Radio FM node inside the Sfoglia tab. */
+        /** Riquadro Radio FM: la pagina delle preferite, con "Aggiungi stazioni" in cima. */
         const val RADIO_FM_ID = "category:radio_fm"
         /** FM stations saved with the heart, inside the Library tab. */
         const val RADIO_FAVORITES_ID = "category:radio_favorites"
+        /** La directory completa delle stazioni FM: si apre da "Aggiungi stazioni". */
+        const val RADIO_DIRECTORY_ID = "category:radio_directory"
+        /** Sottotitolo del riquadro Radio FM e della sua riga in Sfoglia: il riquadro apre le preferite. */
+        private const val RADIO_TILE_SUBTITLE = "Le tue stazioni FM preferite"
         /** Individual playable station: prefix + base64-encoded stream URL. */
         private const val RADIO_STATION_PREFIX = "radio-station:"
         private const val BROWSE_GROUP_PREFIX = "browse:group:"

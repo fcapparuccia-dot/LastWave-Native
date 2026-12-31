@@ -3,10 +3,11 @@
 ## Stato del lavoro
 
 Modifiche implementate il 19 novembre 2026 e aggiornate il 31 dicembre 2026 nel
-progetto LastWave (versione **5.4.3**): radice Android Auto con la sola **Home**,
+progetto LastWave (versione **5.4.4**): radice Android Auto con la sola **Home**,
 coda delle stazioni FM preferite per i tasti skip, Home come griglia di tile del
-telefono e mix di genere. Test unitari e compilazione eseguiti; la prova su
-un'auto reale **non** è stata fatta (l'emulatore con Desktop Head Unit copre le
+telefono, riquadro **Radio FM** che apre le preferite con **Aggiungi stazioni**
+come sul telefono e mix di genere. Test unitari e compilazione eseguiti; la prova
+su un'auto reale **non** è stata fatta (l'emulatore con Desktop Head Unit copre le
 schermate, vedi `## Prova senza auto: emulatore e Desktop Head Unit`).
 
 ## Comportamento aggiunto
@@ -78,7 +79,7 @@ restano raggiungibili dai tile dell'Home, che puntano agli stessi id.
 |---|---|---|
 | **Home** (radice) | la griglia di tile del telefono: **Libreria**, **Radio FM**, **Podcast**, **Creato per te**, **Di tendenza**, **Nuove uscite**, **Ascoltati di recente**, **Infinity**, **Generi Musicali**, **Generi Mood** (vedi `## Home: la griglia di tile del telefono`) | apertura dell'app |
 | **Recenti** | playlist avviate davvero (dalla più recente), poi i brani ascoltati di recente | tile **Ascoltati di recente** |
-| **Sfoglia** | **Radio FM** (stazioni in diretta), poi gruppi di generi/mood di YouTube Music → generi → playlist del genere → brani | tile **Generi Mood** |
+| **Sfoglia** | **Radio FM** (le stazioni col cuore, con **Aggiungi stazioni**), poi gruppi di generi/mood di YouTube Music → generi → playlist del genere → brani | tile **Generi Mood** |
 | **Libreria** | Playlist (la cartella delle playlist salvate), Liked Songs (subito sotto, in cima all'elenco come sul telefono), Album salvati, Artisti (dalla cronologia di ascolto), Podcast e show, **Radio preferite** (le stazioni col cuore), **Download**, **Su questo dispositivo**, **Preferiti**, **In riproduzione** (la coda in corso) | tile **Libreria** |
 
 Un cuore, un import o una modifica alle playlist riscrive le righe della
@@ -126,7 +127,7 @@ apre il contenuto e il comando vocale raggiunge lo stesso nodo da `playMediaId`.
 | # | Tile | Nodo | Cosa c'è dentro |
 |---|---|---|---|
 | 1 | Libreria | `category:library` | playlist, Liked Songs, album salvati, artisti, podcast, radio preferite, download, musica locale, preferiti |
-| 2 | Radio FM | `category:radio_fm` | stazioni FM italiane in diretta: le stesse di **Sfoglia** |
+| 2 | Radio FM | `category:radio_fm` | le stazioni col cuore, come la pagina del telefono: in cima **Aggiungi stazioni** (`category:radio_directory`) che apre la directory FM completa |
 | 3 | Podcast | `category:library:podcasts` | gli show e i loro episodi |
 | 4 | Creato per te | `category:my_mix` | il My Mix del feed (`FeedQuickTile` `my_mix`): la playlist salvata indicata dal tile, poi la playlist dell'account (`fetchPlaylist`), poi il pool `ytRecentSongs + ytLikedSongs + quickPicks`, infine i gusti di `fetchTasteSignals` |
 | 5 | Di tendenza | `category:charts` | il selettore paese e la Top 100 del paese scelto |
@@ -154,6 +155,34 @@ quadrato arrotondato di 96 px nel colore di sfondo del tile con il glifo
 sull'icona dell'app. Le altre voci che stavano in **Home** (coda **In
 riproduzione**, Liked Songs, Download, musica locale, **Preferiti**) sono ora
 solo in **Libreria**: l'Home mostra esclusivamente i dieci tile.
+
+## Radio FM: le preferite e il pulsante «Aggiungi stazioni»
+
+Il riquadro **Radio FM** dell'Home non apre più la directory completa: apre la
+pagina del telefono (`ui/radio/RadioFmScreen.kt`), cioè le **stazioni col
+cuore**, con in cima il pulsante **Aggiungi stazioni**. La directory resta a un
+tap, dietro quel pulsante (`ui/radio/RadioStationsScreen.kt` sul telefono).
+
+| Nodo | Id | Contenuto |
+|---|---|---|
+| **Radio FM** (riquadro Home, riga in Sfoglia) | `category:radio_fm` | prima riga **Aggiungi stazioni**, poi le stazioni preferite (`radioFavoriteItems()`, id `radio-station:<url in base64>`) |
+| **Aggiungi stazioni** | `category:radio_directory` | la directory italiana completa, le prime `MAX_BROWSE_RADIO` (100) stazioni: le stesse righe di prima (`radioItems()`), con il cuore `♥` in sottotitolo su quelle già salvate |
+| **Radio preferite** (Libreria) | `category:radio_favorites` | le sole preferite, senza pulsante: la Libreria è un elenco di raccolte |
+
+Android Auto non ha bottoni dentro una lista sfogliabile: **Aggiungi stazioni** è
+una riga sfogliabile (`actionItem(..., browsable = true)`, icona `ic_car_tile_radio`),
+quindi il tap apre il nodo della directory e la freccia dell'host riporta alle
+preferite. Con nessuna preferita la pagina non è mai vuota: c'è comunque il
+pulsante. Il cuore di una stazione salvata o tolta (lista radio, player o
+telefono) riscrive tre nodi, `radioFavoriteChanges` in `MusicPlaybackService`:
+`category:radio_fm`, `category:radio_directory` (i `♥` nelle righe) e
+`category:radio_favorites`.
+
+Nella lista della directory il tap su una stazione la **suona** (e la coda sono
+le preferite, vedi `## Skip fra le stazioni FM`): per metterle il cuore si usa il
+cuore della schermata di riproduzione (custom action `ACTION_LIKE`), che per le
+stazioni FM scrive in `RadioFavoritesRepository` — è lo stesso cuore del player
+del telefono.
 
 ## Classifica del paese (tile «Di tendenza»)
 
@@ -401,6 +430,13 @@ la verifica è rimasta ai test unitari e alla compilazione.
     coda è la stazione seguita dalle preferite. Dopo il salto il cuore in
     riproduzione deve restare pieno (la stazione non deve diventare un brano
     senza id).
+14. Toccare il riquadro **Radio FM**: la pagina deve mostrare in cima **Aggiungi
+    stazioni** e sotto le sole stazioni col cuore (senza preferite, solo il
+    pulsante). Il tap su **Aggiungi stazioni** apre la directory completa — la
+    stessa di prima, con `♥` sulle stazioni già salvate — e la freccia
+    dell'host riporta alle preferite. Il cuore della schermata di riproduzione
+    su una stazione della directory deve farla comparire fra le preferite, in
+    auto e sul telefono.
 
 Ultimo giro di test (31/12/2026, `--rerun`):
 

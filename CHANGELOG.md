@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.4.4] - 2026-12-31
+
+### ✨ What's New
+
+* **Android Auto, Radio FM Like the Phone:** tapping the **Radio FM** tile now opens your hearted stations instead of the whole Italian directory — the same page the phone shows when you open the tile.
+* **Android Auto, "Aggiungi stazioni" Button:** the favourite stations page starts with an **Aggiungi stazioni** row that opens the full FM directory; the directory marks the stations you already saved with a heart, and the host's back arrow returns to your favourites. With no favourites yet the page still shows the button, so it is never empty.
+
 ## [5.4.3] - 2026-12-31
 
 ### ✨ What's New

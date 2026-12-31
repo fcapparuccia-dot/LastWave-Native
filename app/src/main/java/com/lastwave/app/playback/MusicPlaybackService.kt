@@ -401,11 +401,15 @@ class MusicPlaybackService : MediaBrowserServiceCompat() {
         }
         scope.launch {
             // Il cuore di una stazione (lista radio o player) aggiorna il nodo
-            // "Radio preferite" e il conteggio in Libreria. favoriteIds è già
-            // uno StateFlow, quindi notifica solo quando l'insieme cambia.
+            // "Radio preferite", la pagina "Radio FM" del riquadro (che sono le
+            // preferite), la directory dietro "Aggiungi stazioni" (segna col
+            // cuore le stazioni già salvate) e il conteggio in Libreria.
+            // favoriteIds è già uno StateFlow, quindi notifica solo quando
+            // l'insieme cambia.
             androidAutoLibrary.radioFavoriteChanges.collect {
                 notifyCarLibraryChanged(AndroidAutoMediaLibrary.RADIO_FAVORITES_ID)
                 notifyChildrenChangedSafely(AndroidAutoMediaLibrary.RADIO_FM_ID)
+                notifyChildrenChangedSafely(AndroidAutoMediaLibrary.RADIO_DIRECTORY_ID)
                 notifyChildrenChangedSafely(AndroidAutoMediaLibrary.LIBRARY_ID)
             }
         }

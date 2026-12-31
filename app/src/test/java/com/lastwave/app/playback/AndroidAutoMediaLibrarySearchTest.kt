@@ -653,10 +653,28 @@ class AndroidAutoMediaLibrarySearchTest {
             )
         }
 
-        // La lista FM segna col cuore le stazioni salvate.
+        // Il riquadro "Radio FM" apre la pagina del telefono: il pulsante
+        // "Aggiungi stazioni" in cima e sotto le sole stazioni col cuore.
         val fm = library.loadChildren(AndroidAutoMediaLibrary.RADIO_FM_ID, MusicPlayerState())
-        assertEquals(listOf("Rai Radio 1"), fm.titles())
-        assertTrue(fm.single().description.subtitle.toString().startsWith("♥"))
+        assertEquals(listOf("Aggiungi stazioni", "Rai Radio 1", "Rai Radio 2"), fm.titles())
+        val addStation = fm.first()
+        assertTrue(addStation.isBrowsable)
+        assertFalse(addStation.isPlayable)
+
+        // Il pulsante apre la directory completa, che segna col cuore le
+        // stazioni già salvate: è la lista FM di prima, ora un tap più in là.
+        val directory = library.loadChildren(
+            addStation.description.mediaId!!,
+            MusicPlayerState(),
+        )
+        assertEquals(listOf("Rai Radio 1"), directory.titles())
+        assertTrue(directory.single().isPlayable)
+        assertTrue(directory.single().description.subtitle.toString().startsWith("♥"))
+
+        // Il riquadro della Home porta a quella pagina, non alla directory.
+        val radioTile = library.loadChildren(AndroidAutoMediaLibrary.HOME_ID, MusicPlayerState())
+            .single { it.description.title.toString() == "Radio FM" }
+        assertEquals(AndroidAutoMediaLibrary.RADIO_FM_ID, radioTile.description.mediaId)
     }
 
     @Test
