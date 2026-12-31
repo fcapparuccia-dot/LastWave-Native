@@ -11,39 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.lastwave.app.R
+import com.lastwave.app.data.music.musicGenres
 import com.lastwave.app.ui.common.ExpressiveHeader
 import com.lastwave.app.ui.common.GlassHeaderLayout
 import com.lastwave.app.ui.common.safeDrawingBottomPadding
 import com.lastwave.app.ui.feed.ChipGridTile
 import com.lastwave.app.ui.feed.chipGridColor
 import com.lastwave.app.ui.player.LocalMiniPlayerScrollClearance
-
-/**
- * One tile of "Generi Musicali": the label the tile shows and the Last.fm tag
- * the queue behind it is built from (the two differ for the genres whose
- * Last.fm tag is not their plain name, e.g. "Lo Fi" → "lo-fi").
- */
-internal data class MusicGenre(val label: String, val tag: String)
-
-/**
- * The twelve genres of the old Home's genre list, in the order it listed them.
- * Every tile opens the queue page of its tag (`Screen.SectionQueue` with
- * `source = genre`), where the "Riproduzione casuale" button starts playback.
- */
-internal val musicGenres: List<MusicGenre> = listOf(
-    MusicGenre("Pop", "pop"),
-    MusicGenre("Rock", "rock"),
-    MusicGenre("Hip Hop", "hip-hop"),
-    MusicGenre("Indie", "indie"),
-    MusicGenre("Electronic", "electronic"),
-    MusicGenre("R&B", "r&b"),
-    MusicGenre("Metal", "metal"),
-    MusicGenre("Jazz", "jazz"),
-    MusicGenre("Classical", "classical"),
-    MusicGenre("Lo Fi", "lo-fi"),
-    MusicGenre("Country", "country"),
-    MusicGenre("Alternative", "alternative"),
-)
 
 /**
  * The "Generi Musicali" screen of the Home grid: the genre tiles, laid out like

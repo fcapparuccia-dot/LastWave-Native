@@ -5,7 +5,9 @@ import android.support.v4.media.MediaBrowserCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import com.lastwave.app.data.feed.FeedRepository
 import com.lastwave.app.data.generate.GeneratedTrack
+import com.lastwave.app.data.generate.GenresRepository
 import com.lastwave.app.data.local.SettingsPreferences
 import com.lastwave.app.data.local.db.DownloadedTrackDao
 import com.lastwave.app.data.local.db.SongPlayStatsEntity
@@ -76,6 +78,8 @@ class AndroidAutoMediaLibrarySearchTest {
             carMediaFavorites = favorites,
             artistRepository = artistRepository,
             statsRepository = mockk<SongPlayStatsRepository>(relaxed = true),
+            feedRepository = mockk<FeedRepository>(relaxed = true),
+            genresRepository = mockk<GenresRepository>(relaxed = true),
             moodsRepository = mockk<MoodsRepository>(relaxed = true),
             podcastRepository = mockk<PodcastRepository>(relaxed = true),
             radioRepository = mockk(relaxed = true),
@@ -192,11 +196,17 @@ class AndroidAutoMediaLibrarySearchTest {
         }
         val root = library.loadChildren(AndroidAutoMediaLibrary.ROOT_ID, MusicPlayerState())
         assertEquals(
-            listOf("Home", "Recenti", "Sfoglia", "Libreria"),
+            listOf("Home"),
             root.map { it.description.title.toString() },
         )
         val homeFolder = library.loadChildren(AndroidAutoMediaLibrary.HOME_ID, MusicPlayerState())
-        assertTrue(homeFolder.any { it.description.title == "Preferiti" })
+        assertEquals(
+            listOf(
+                "Libreria", "Radio FM", "Podcast", "Creato per te", "Di tendenza",
+                "Nuove uscite", "Ascoltati di recente", "Infinity", "Generi Musicali", "Generi Mood",
+            ),
+            homeFolder.titles(),
+        )
         val savedAlbums = library.loadChildren(AndroidAutoMediaLibrary.LIBRARY_ALBUMS_ID, MusicPlayerState())
         assertEquals(listOf("Album"), savedAlbums.map { it.description.title.toString() })
 
@@ -243,6 +253,8 @@ class AndroidAutoMediaLibrarySearchTest {
             carMediaFavorites = favorites,
             artistRepository = mockk(relaxed = true),
             statsRepository = mockk(relaxed = true),
+            feedRepository = mockk<FeedRepository>(relaxed = true),
+            genresRepository = mockk<GenresRepository>(relaxed = true),
             moodsRepository = mockk(relaxed = true),
             podcastRepository = mockk(relaxed = true),
             radioRepository = mockk(relaxed = true),
@@ -253,7 +265,7 @@ class AndroidAutoMediaLibrarySearchTest {
 
         val homeTitles = library.loadChildren(AndroidAutoMediaLibrary.HOME_ID, MusicPlayerState())
             .map { it.description.title.toString() }
-        val chartsIndex = homeTitles.indexOf("Popolari ora")
+        val chartsIndex = homeTitles.indexOf("Di tendenza")
         assertEquals("Nuove uscite", homeTitles[chartsIndex + 1])
 
         val menu = library.loadChildren(AndroidAutoMediaLibrary.NEW_RELEASES_ID, MusicPlayerState())
@@ -297,6 +309,8 @@ class AndroidAutoMediaLibrarySearchTest {
             carMediaFavorites = CarMediaFavorites(MemoryPreferences()),
             artistRepository = mockk(relaxed = true),
             statsRepository = mockk(relaxed = true),
+            feedRepository = mockk<FeedRepository>(relaxed = true),
+            genresRepository = mockk<GenresRepository>(relaxed = true),
             moodsRepository = mockk(relaxed = true),
             podcastRepository = mockk(relaxed = true),
             radioRepository = mockk(relaxed = true),
@@ -418,6 +432,8 @@ class AndroidAutoMediaLibrarySearchTest {
             carMediaFavorites = favorites,
             artistRepository = artistRepository,
             statsRepository = statsRepository,
+            feedRepository = mockk<FeedRepository>(relaxed = true),
+            genresRepository = mockk<GenresRepository>(relaxed = true),
             moodsRepository = mockk(relaxed = true),
             podcastRepository = mockk(relaxed = true),
             radioRepository = mockk(relaxed = true),
@@ -507,6 +523,8 @@ class AndroidAutoMediaLibrarySearchTest {
             carMediaFavorites = favorites,
             artistRepository = mockk<ArtistRepository>(relaxed = true),
             statsRepository = mockk<SongPlayStatsRepository>(relaxed = true),
+            feedRepository = mockk<FeedRepository>(relaxed = true),
+            genresRepository = mockk<GenresRepository>(relaxed = true),
             moodsRepository = mockk<MoodsRepository>(relaxed = true),
             podcastRepository = mockk<PodcastRepository>(relaxed = true),
             radioRepository = mockk(relaxed = true),
@@ -570,6 +588,8 @@ class AndroidAutoMediaLibrarySearchTest {
             carMediaFavorites = CarMediaFavorites(MemoryPreferences()),
             artistRepository = mockk(relaxed = true),
             statsRepository = mockk(relaxed = true),
+            feedRepository = mockk<FeedRepository>(relaxed = true),
+            genresRepository = mockk<GenresRepository>(relaxed = true),
             moodsRepository = mockk(relaxed = true),
             podcastRepository = mockk(relaxed = true),
             radioRepository = radioRepository,
@@ -604,6 +624,34 @@ class AndroidAutoMediaLibrarySearchTest {
             )
         }
         coVerify(exactly = 0) { radioRepository.getItalianStations(any()) }
+
+        // Con due preferite la coda sono le stazioni col cuore, non una sola:
+        // i tasti skip dell'auto hanno così dove saltare.
+        radioFavorites.set(
+            RadioFavorite.fromStation(
+                RadioStation(
+                    stationUuid = "uuid-rai-2",
+                    name = "Rai Radio 2",
+                    url = "https://stream.example.com/rai2",
+                    urlResolved = "https://stream.example.com/rai2",
+                    tags = "music,pop",
+                    countryCode = "IT",
+                    codec = "MP3",
+                ),
+            ),
+            saved = true,
+        )
+        val bothFavorites = library.loadChildren(radioNode.description.mediaId!!, MusicPlayerState())
+        assertEquals(listOf("Rai Radio 1", "Rai Radio 2"), bothFavorites.titles())
+        val skipPlayer = mockk<MusicPlayer>(relaxed = true)
+        assertTrue(library.playMediaId(bothFavorites[1].description.mediaId!!, skipPlayer))
+        verify {
+            skipPlayer.playQueue(
+                match { tracks -> tracks.map { it.radioStationUuid } == listOf("uuid-rai-1", "uuid-rai-2") },
+                startIndex = 1,
+                sourceLabel = "Radio FM",
+            )
+        }
 
         // La lista FM segna col cuore le stazioni salvate.
         val fm = library.loadChildren(AndroidAutoMediaLibrary.RADIO_FM_ID, MusicPlayerState())
@@ -659,6 +707,8 @@ class AndroidAutoMediaLibrarySearchTest {
             carMediaFavorites = CarMediaFavorites(MemoryPreferences()),
             artistRepository = mockk<ArtistRepository>(relaxed = true),
             statsRepository = mockk<SongPlayStatsRepository>(relaxed = true),
+            feedRepository = mockk<FeedRepository>(relaxed = true),
+            genresRepository = mockk<GenresRepository>(relaxed = true),
             moodsRepository = mockk<MoodsRepository>(relaxed = true),
             podcastRepository = mockk<PodcastRepository>(relaxed = true),
             radioRepository = radioRepository,
@@ -724,6 +774,8 @@ class AndroidAutoMediaLibrarySearchTest {
             carMediaFavorites = CarMediaFavorites(MemoryPreferences()),
             artistRepository = mockk<ArtistRepository>(relaxed = true),
             statsRepository = mockk<SongPlayStatsRepository>(relaxed = true),
+            feedRepository = mockk<FeedRepository>(relaxed = true),
+            genresRepository = mockk<GenresRepository>(relaxed = true),
             moodsRepository = mockk<MoodsRepository>(relaxed = true),
             podcastRepository = mockk<PodcastRepository>(relaxed = true),
             radioRepository = mockk(relaxed = true),
@@ -737,8 +789,12 @@ class AndroidAutoMediaLibrarySearchTest {
         assertEquals("Liked Songs", libraryItems[1].description.title.toString())
         assertEquals("playlist:4", libraryItems[1].description.mediaId)
         assertEquals("2 tracks", libraryItems[1].description.subtitle.toString())
+        // Il tile "Libreria" dell'Home porta alla stessa riga: l'Home è la
+        // griglia di tile del telefono, le canzoni col cuore stanno in Libreria.
+        val homeLibraryTile = library.loadChildren(AndroidAutoMediaLibrary.HOME_ID, MusicPlayerState())
+            .first { it.description.title.toString() == "Libreria" }
         assertTrue(
-            library.loadChildren(AndroidAutoMediaLibrary.HOME_ID, MusicPlayerState())
+            library.loadChildren(homeLibraryTile.description.mediaId!!, MusicPlayerState())
                 .any { it.description.mediaId == "playlist:4" },
         )
 
@@ -750,6 +806,110 @@ class AndroidAutoMediaLibrarySearchTest {
             listOf("♡ Save to favorites", "Riproduzione casuale", "Prima", "Seconda"),
             library.loadChildren("playlist:4", MusicPlayerState()).titles(),
         )
+    }
+
+    @Test
+    fun homeIsThePhoneTileGridAndAGenreTilePlaysItsMix() = runBlocking {
+        val genresRepository = mockk<GenresRepository>()
+        coEvery { genresRepository.discoverMore("pop") } returns listOf(
+            GeneratedTrack(name = "Pop One", artist = "Artista", durationMs = 200_000L),
+            GeneratedTrack(name = "Pop Two", artist = "Artista", durationMs = 210_000L),
+        )
+        val innerTube = mockk<InnerTubeMusicApi>(relaxed = true)
+        coEvery { innerTube.searchSongs(any(), any(), any()) } returns emptyList()
+        val library = AndroidAutoMediaLibrary(
+            context = mockk<Context> { every { packageName } returns "com.lastwave.app" },
+            playlistRepository = mockk(relaxed = true),
+            ytMusicLibraryManager = mockk(relaxed = true),
+            downloadedTrackDao = mockk(relaxed = true),
+            searchRepository = mockk(relaxed = true),
+            innerTube = innerTube,
+            carMediaFavorites = CarMediaFavorites(MemoryPreferences()),
+            artistRepository = mockk(relaxed = true),
+            statsRepository = mockk(relaxed = true),
+            feedRepository = mockk<FeedRepository>(relaxed = true),
+            genresRepository = genresRepository,
+            moodsRepository = mockk(relaxed = true),
+            podcastRepository = mockk(relaxed = true),
+            radioRepository = mockk(relaxed = true),
+            radioFavorites = RadioFavoritesRepository(MemoryPreferences(), CoroutineScope(Dispatchers.Unconfined)),
+            recentPlaylistStore = RecentPlaylistStore(MemoryPreferences()),
+            settingsPreferences = SettingsPreferences(MemoryPreferences(), RuntimeEnvironment.getApplication()),
+        )
+
+        // L'Home dell'auto è la griglia di tile del telefono, nello stesso ordine.
+        val home = library.loadChildren(AndroidAutoMediaLibrary.HOME_ID, MusicPlayerState())
+        assertEquals(
+            listOf(
+                "Libreria", "Radio FM", "Podcast", "Creato per te", "Di tendenza",
+                "Nuove uscite", "Ascoltati di recente", "Infinity", "Generi Musicali", "Generi Mood",
+            ),
+            home.titles(),
+        )
+        // Ogni tile apre qualcosa: nessuna riga che non porti da nessuna parte.
+        assertTrue(home.all { it.isBrowsable })
+
+        // "Generi Musicali" elenca i dodici generi della schermata del telefono.
+        val genres = library.loadChildren(AndroidAutoMediaLibrary.MUSIC_GENRES_ID, MusicPlayerState())
+        assertEquals(12, genres.size)
+        assertEquals("Pop", genres.first().description.title.toString())
+
+        val popMix = library.loadChildren("genre-mix:pop", MusicPlayerState())
+        assertEquals(listOf("Riproduzione casuale", "Pop One", "Pop Two"), popMix.titles())
+
+        // Il tile suona il suo mix: le tracce del genere e la coda infinita, come sul telefono.
+        val player = mockk<MusicPlayer>(relaxed = true)
+        assertTrue(library.playMediaId("genre-mix:pop", player))
+        verify {
+            player.playQueue(
+                match { tracks -> tracks.map { it.title } == listOf("Pop One", "Pop Two") },
+                startIndex = 0,
+                sourceLabel = "Pop",
+                enableRadioContinuation = true,
+            )
+        }
+    }
+
+    @Test
+    fun theQueuePageIsStillReachableNowThatHomeIsTheTileGrid() = runBlocking {
+        val library = AndroidAutoMediaLibrary(
+            context = mockk<Context> { every { packageName } returns "com.lastwave.app" },
+            playlistRepository = mockk(relaxed = true),
+            ytMusicLibraryManager = mockk(relaxed = true),
+            downloadedTrackDao = mockk(relaxed = true),
+            searchRepository = mockk(relaxed = true),
+            innerTube = mockk(relaxed = true),
+            carMediaFavorites = CarMediaFavorites(MemoryPreferences()),
+            artistRepository = mockk(relaxed = true),
+            statsRepository = mockk(relaxed = true),
+            feedRepository = mockk<FeedRepository>(relaxed = true),
+            genresRepository = mockk<GenresRepository>(relaxed = true),
+            moodsRepository = mockk(relaxed = true),
+            podcastRepository = mockk(relaxed = true),
+            radioRepository = mockk(relaxed = true),
+            radioFavorites = RadioFavoritesRepository(MemoryPreferences(), CoroutineScope(Dispatchers.Unconfined)),
+            recentPlaylistStore = RecentPlaylistStore(MemoryPreferences()),
+            settingsPreferences = SettingsPreferences(MemoryPreferences(), RuntimeEnvironment.getApplication()),
+        )
+
+        // La coda non è più la prima riga dell'Home: si raggiunge dalla Libreria.
+        assertTrue(
+            library.loadChildren(AndroidAutoMediaLibrary.HOME_ID, MusicPlayerState())
+                .none { it.description.title.toString() == "In riproduzione" },
+        )
+        val libraryItems = library.loadChildren(AndroidAutoMediaLibrary.LIBRARY_ID, MusicPlayerState())
+        val queueRow = libraryItems.single { it.description.title.toString() == "In riproduzione" }
+        assertTrue(queueRow.isBrowsable)
+
+        val queue = library.loadChildren(
+            queueRow.description.mediaId!!,
+            MusicPlayerState(
+                current = PlayableTrack(title = "In coda", artist = "Artista", videoId = "q1"),
+                queue = listOf(PlayableTrack(title = "In coda", artist = "Artista", videoId = "q1")),
+                currentIndex = 0,
+            ),
+        )
+        assertEquals(listOf("In coda"), queue.titles())
     }
 
     private fun List<MediaBrowserCompat.MediaItem>.titles() =

@@ -2,9 +2,12 @@
 
 ## Stato del lavoro
 
-Modifiche implementate il 19 novembre 2026 nel progetto LastWave. Il numero di
-versione app non è stato incrementato. La compilazione e la prova su Android
-Auto **non sono ancora state eseguite**.
+Modifiche implementate il 19 novembre 2026 e aggiornate il 31 dicembre 2026 nel
+progetto LastWave (versione **5.4.3**): radice Android Auto con la sola **Home**,
+coda delle stazioni FM preferite per i tasti skip, Home come griglia di tile del
+telefono e mix di genere. Test unitari e compilazione eseguiti; la prova su
+un'auto reale **non** è stata fatta (l'emulatore con Desktop Head Unit copre le
+schermate, vedi `## Prova senza auto: emulatore e Desktop Head Unit`).
 
 ## Comportamento aggiunto
 
@@ -63,23 +66,27 @@ Se la directory non è ancora in cache la richiesta parte in parallelo alle altr
 tre della ricerca e resta dentro `SEARCH_NETWORK_BUDGET_MS` (6 s): se scade, la
 lente mostra comunque album, playlist e brani.
 
-## Layout a schede come Spotify
+## Radice: una sola voce, la Home
 
-La radice di Android Auto ora espone quattro schede, nello stesso ordine che un
-utente Spotify ritrova in auto:
+La radice di Android Auto espone **un solo nodo**, **Home**: con una voce sola
+l'host non disegna la barra a schede in cima allo schermo e l'auto apre
+direttamente la griglia di tile. **Recenti**, **Sfoglia** e **Libreria** non
+sono più schede: `rootItems()` restituisce solo `HOME_ID`, e gli altri tre nodi
+restano raggiungibili dai tile dell'Home, che puntano agli stessi id.
 
-| Scheda | Contenuto (`loadChildren`) |
-|---|---|
-| **Home** | brano/coda in riproduzione, Liked Songs, **Popolari ora**, **Nuove uscite**, ascoltati di recente, Download, musica locale, **Preferiti** (solo se non vuoto) |
-| **Recenti** | playlist avviate davvero (dalla più recente), poi i brani ascoltati di recente |
-| **Sfoglia** | **Radio FM** (stazioni in diretta), poi gruppi di generi/mood di YouTube Music → generi → playlist del genere → brani |
-| **Libreria** | Playlist (la cartella delle playlist salvate), Liked Songs (subito sotto, in cima all'elenco come sul telefono), Album salvati, Artisti (dalla cronologia di ascolto), Podcast e show, **Radio preferite** (le stazioni col cuore) |
+| Nodo | Contenuto (`loadChildren`) | Come ci si arriva in auto |
+|---|---|---|
+| **Home** (radice) | la griglia di tile del telefono: **Libreria**, **Radio FM**, **Podcast**, **Creato per te**, **Di tendenza**, **Nuove uscite**, **Ascoltati di recente**, **Infinity**, **Generi Musicali**, **Generi Mood** (vedi `## Home: la griglia di tile del telefono`) | apertura dell'app |
+| **Recenti** | playlist avviate davvero (dalla più recente), poi i brani ascoltati di recente | tile **Ascoltati di recente** |
+| **Sfoglia** | **Radio FM** (stazioni in diretta), poi gruppi di generi/mood di YouTube Music → generi → playlist del genere → brani | tile **Generi Mood** |
+| **Libreria** | Playlist (la cartella delle playlist salvate), Liked Songs (subito sotto, in cima all'elenco come sul telefono), Album salvati, Artisti (dalla cronologia di ascolto), Podcast e show, **Radio preferite** (le stazioni col cuore), **Download**, **Su questo dispositivo**, **Preferiti**, **In riproduzione** (la coda in corso) | tile **Libreria** |
 
-Un cuore, un import o una modifica alle playlist riscrive le righe di **Home**,
-della **Libreria** e di ogni pagina playlist: `refreshCarPlaylists()` annuncia
-quei nodi (`playlistNodeIds()` elenca gli id `playlist:<id>`), altrimenti l'auto
+Un cuore, un import o una modifica alle playlist riscrive le righe della
+**Libreria** e di ogni pagina playlist: `refreshCarPlaylists()` annuncia quei
+nodi (`playlistNodeIds()` elenca gli id `playlist:<id>`), altrimenti l'auto
 continua a mostrare l'elenco letto alla connessione e una canzone messa col cuore
-dal telefono non compare in Liked Songs in auto.
+dal telefono non compare in Liked Songs in auto. I tile dell'**Home** sono invece
+un elenco fisso, che non dipende dai dati: non hanno righe da riscrivere.
 
 **Nuove uscite** è un nodo con tre sottomenu, non una lista piatta di brani:
 
@@ -108,7 +115,47 @@ deduplica e la limita a 12 voci. Sfoglia e le pagine dei generi sono tenute in
 cache (una ora per l'elenco dei gruppi, LRU per generi e playlist) perché ogni
 accensione dell'auto riapre gli stessi nodi.
 
-## Classifica del paese («Popolari ora»)
+## Home: la griglia di tile del telefono
+
+La scheda **Home** dell'auto non è più un elenco di brani ma la griglia di
+scorciatoie del telefono (`ui/home/HomeShortcuts.kt`): stessi tile, stesso
+ordine, stessi colori. `homeTiles` in `AndroidAutoMediaLibrary.kt` tiene le due
+liste allineate; ogni tile è una riga sfogliabile (`homeItems()`), quindi il tap
+apre il contenuto e il comando vocale raggiunge lo stesso nodo da `playMediaId`.
+
+| # | Tile | Nodo | Cosa c'è dentro |
+|---|---|---|---|
+| 1 | Libreria | `category:library` | playlist, Liked Songs, album salvati, artisti, podcast, radio preferite, download, musica locale, preferiti |
+| 2 | Radio FM | `category:radio_fm` | stazioni FM italiane in diretta: le stesse di **Sfoglia** |
+| 3 | Podcast | `category:library:podcasts` | gli show e i loro episodi |
+| 4 | Creato per te | `category:my_mix` | il My Mix del feed (`FeedQuickTile` `my_mix`): la playlist salvata indicata dal tile, poi la playlist dell'account (`fetchPlaylist`), poi il pool `ytRecentSongs + ytLikedSongs + quickPicks`, infine i gusti di `fetchTasteSignals` |
+| 5 | Di tendenza | `category:charts` | il selettore paese e la Top 100 del paese scelto |
+| 6 | Nuove uscite | `category:new_releases` | **Singoli**, **Album** e **Playlist** della pagina nuove uscite |
+| 7 | Ascoltati di recente | `category:recent` | playlist avviate e brani ascoltati di recente |
+| 8 | Infinity | `category:infinity` | coda che non finisce: `quickPicks + ytLikedSongs + freshFinds` del feed, con i gusti di `fetchTasteSignals` come ripiego |
+| 9 | Generi Musicali | `category:music_genres` | i dodici generi di `data/music/MusicGenres.kt`, ognuno con il proprio mix (`genre-mix:<tag>`) |
+| 10 | Generi Mood | `category:browse` | i gruppi genere/mood di YouTube Music, gli stessi della scheda **Sfoglia** |
+
+Le pagine dei tile non sono elenchi piatti: un mix (4, 8, 9) apre
+**Riproduzione casuale** più i brani, con l'id `section-track:<etichetta>:<token>:<indice>`
+perché il brano conservi la coda da cui viene. I pool dei tre mix sono costruiti
+una volta e riusati per 30 minuti (`SECTION_POOL_CACHE_MS`), al massimo 50 brani
+(`SECTION_POOL_LIMIT`), con un budget di rete di 8 secondi per pezzo: se la rete
+non risponde il mix resta vuoto invece di tenere ferma l'auto. I mix di genere
+sono in cache LRU (3, `MAX_CACHED_GENRE_MIXES`). Il mix di un genere unisce i
+brani di `GenresRepository.discoverMore(tag)` e una ricerca
+`searchSongs("<genere> songs", limit = 30, prefetchStreams = false)`, chiesti in
+parallelo.
+
+L'icona della riga è il tile del telefono: `homeTileIcon(tile)` disegna un
+quadrato arrotondato di 96 px nel colore di sfondo del tile con il glifo
+(`res/drawable/ic_car_tile_*.xml`) sopra, lo tiene in cache e lo passa a
+`MediaDescriptionCompat.setIconBitmap`; se il disegno non riesce la riga ripiega
+sull'icona dell'app. Le altre voci che stavano in **Home** (coda **In
+riproduzione**, Liked Songs, Download, musica locale, **Preferiti**) sono ora
+solo in **Libreria**: l'Home mostra esclusivamente i dieci tile.
+
+## Classifica del paese (tile «Di tendenza»)
 
 `FEmusic_charts` **non contiene brani**: la pagina classifiche risponde con il
 menu dei paesi (71 voci), il carousel `musicCarouselShelfRenderer` «Video charts»
@@ -116,7 +163,8 @@ con le card `musicTwoRowItemRenderer`, e la classifica artisti. `parseSongRender
 cercava righe di brani dentro quella risposta e tornava sempre vuoto, quindi il
 nodo ripiegava su `GenerateRepository.fetchChartTracks` (Last.fm
 `chart.gettoptracks`, pagina casuale e `shuffle`, senza parametro paese) oppure su
-`fetchHomeSongs`: in auto «Popolari ora» mostrava una classifica globale casuale,
+`fetchHomeSongs`: in auto il tile (allora «Popolari ora», oggi **Di tendenza**)
+mostrava una classifica globale casuale,
 identica per ogni paese e diversa a ogni apertura.
 
 Ora `fetchCharts(countryCode)` prende i brani dalla **card del paese**:
@@ -171,19 +219,45 @@ genere in **Sfoglia** (`browse:playlist:`) e le uscite di **Nuove uscite**
 
 Il tap salva la raccolta con lo stesso tipo della ricerca — `album` per album e
 singoli, `playlist` per playlist e compilation — quindi le voci compaiono in
-**Album salvati**, nel nodo **Preferiti** e nella scheda **Home**, e si aprono
+**Album salvati** e nel nodo **Preferiti** (dentro **Libreria**), e si aprono
 con i loro brani. La voce da salvare è ricostruita dal nodo di partenza
 (`favoriteFor` → `artistReleaseFavorite` / `artistPlaylistFavorite` /
 `browsePlaylistFavorite` / `newReleaseFavorite`) dalle stesse cache che hanno
 costruito la pagina: il salvataggio non costa una chiamata di rete e non può
 salvare un'altra raccolta. Dopo il tap il servizio notifica **Preferiti**,
-**Album salvati**, **Libreria**, **Home** e la pagina di partenza, così il cuore
+**Album salvati**, **Libreria** e la pagina di partenza, così il cuore
 è già rosso e le liste si aggiornano.
+
+## Skip fra le stazioni FM
+
+Avanti e indietro (volante, schermo, cuffie) non facevano nulla mentre suonava
+una stazione FM: la stazione partiva come coda di **un solo elemento**
+(`playQueue(listOf(track))`), e `MusicPlayer.next()`/`previous()` chiedono
+l'indice a `nextQueueIndex()`/`previousQueueIndex()`, che su una coda di uno
+restituiscono `C.INDEX_UNSET`. In più `previous()` riavvolge a 0 quando la
+posizione supera i 5 secondi, e su un flusso live avrebbe inghiottito lo skip.
+
+Ora la coda sono le **stazioni preferite**:
+
+| Punto | Cosa fa |
+|---|---|
+| `playback/RadioStationQueue.kt` | `build(current, favorites)` restituisce `Selection(tracks, startIndex)`: le preferite col cuore in ordine di salvataggio, con la stazione scelta al suo posto. Se la stazione non è col cuore, la coda è lei seguita dalle preferite |
+| `AndroidAutoMediaLibrary.playRadioStation()` | usa quella coda (prima `playQueue(listOf(track))`) |
+| `RadioFmViewModel.playStation()` / `playFavorite()` | idem, stesso `RadioStationQueue.build` |
+| `MusicPlayer.next()` / `previous()` | ramo radio (`PlayableTrack.isRadioStation()`): salta stazione in ordine di lista, senza shuffle, con ripartenza dall'inizio, **prima** del controllo `pos > 5_000` |
+| `MusicPlayerQueue.nextQueueIndex(sequential = true)` / `previousQueueIndex(wrap = true)` | i due parametri nuovi che permettono il salto sequenziale e il giro completo; i default restano quelli dei brani |
+
+Con una sola preferita la coda resta di un elemento (avanti non ha dove andare,
+indietro riavvia lo stream). L'identità FM sopravvive anche al viaggio
+`MediaItem` → `PlayableTrack`: `toMediaItem()` scrive `radioStationUuid` negli
+extras e `toPlayableTrack()` lo rilegge — senza, `refresh()` (che ricostruisce
+`current` e `queue` dalla timeline del player) cancellava la stazione dopo il
+primo evento e il secondo skip tornava muto.
 
 ## Navigazione tra le pagine
 
-Android Auto mostra le schede dell'app (Home, Recenti, Sfoglia, Libreria) solo
-alla radice. Dentro un sottomenu si torna indietro esclusivamente con la freccia
+La barra a schede dell'host compare solo alla radice, dove ora c'è la sola
+**Home**. Dentro un sottomenu si torna indietro esclusivamente con la freccia
 dell'host, un livello per tap: l'app non antepone più una riga Home a ogni
 pagina, quindi ogni pagina contiene solo le proprie voci.
 
@@ -212,9 +286,18 @@ ridisegnata dall'host) appena la coda diventa una radio o smette di esserlo.
 
 
 - `app/src/main/java/com/lastwave/app/playback/AndroidAutoMediaLibrary.kt` —
-  radice a quattro schede, ricerca per categorie, pagine di album/playlist/radio,
-  Sfoglia per generi, Libreria (playlist, album salvati, artisti, podcast),
-  riproduzione e navigazione dei preferiti.
+  radice con la sola **Home**, Home come griglia di tile del telefono
+  (`homeTiles`, `homeTileIcon`), ricerca per categorie, pagine di
+  album/playlist/radio, Sfoglia per generi, Libreria (playlist, album salvati,
+  artisti, podcast), riproduzione e navigazione dei preferiti.
+- `app/src/main/java/com/lastwave/app/playback/RadioStationQueue.kt` — coda
+  delle stazioni FM preferite per i tasti skip (`build` → `Selection`), e
+  `PlayableTrack.isRadioStation()` come unico riconoscimento di una stazione.
+- `app/src/main/java/com/lastwave/app/data/music/MusicGenres.kt` — i dodici
+  generi del tile **Generi Musicali** (etichetta, tag Last.fm, icona), condivisi
+  con la schermata `ui/genres/MusicGenresScreen.kt`.
+- `app/src/main/res/drawable/ic_car_tile_*.xml` — i dieci glifi dei tile
+  dell'Home in auto, uno per scorciatoia.
 - `app/src/main/java/com/lastwave/app/data/playlist/RecentPlaylistStore.kt` —
   persistenza DataStore delle playlist avviate, deduplicate e limitate a 12.
 - `app/src/main/java/com/lastwave/app/playback/MusicPlayer.kt` —
@@ -230,11 +313,37 @@ ridisegnata dall'host) appena la coda diventa una radio o smette di esserlo.
 - `app/src/main/java/com/lastwave/app/data/playlist/CarMediaFavorites.kt` —
   modello e persistenza DataStore.
 - `app/src/test/java/com/lastwave/app/playback/AndroidAutoMediaLibrarySearchTest.kt` —
-  test di ordine dei risultati, salvataggio di un album e avvio radio.
+  test di ordine dei risultati, salvataggio di un album, avvio radio e coda delle
+  stazioni preferite.
+- `app/src/test/java/com/lastwave/app/playback/RadioStationQueueTest.kt` — coda
+  dalle preferite: deduplicazione, stazione scelta al suo posto, stazione non
+  preferita in testa, nessuna preferita.
+- `app/src/test/java/com/lastwave/app/playback/RadioStationSkipTest.kt` — skip
+  radio: `nextQueueIndex`/`previousQueueIndex` con shuffle ignorato e giro
+  completo, e ramo radio di `MusicPlayer.next()`/`previous()`.
 - `app/src/test/java/com/lastwave/app/data/playlist/RecentPlaylistStoreTest.kt` —
   test di deduplicazione, copertina di ripiego e limite di 12 voci.
 - `app/src/test/java/com/lastwave/app/data/playlist/CarMediaFavoritesTest.kt` —
   test di persistenza, deduplicazione e rimozione.
+
+## Prova senza auto: emulatore e Desktop Head Unit
+
+Le schermate dell'auto si provano su un emulatore Android (immagine con Google
+Play) senza telefono e senza auto:
+
+1. installare Android Auto a mano — l'APK non è scaricabile dall'emulatore, si
+   usa l'**XAPK 18.2** (APK + split) e si copiano gli split in
+   `/data/app/...` oppure si installa con `adb install-multiple`;
+2. abilitare le **modalità sviluppatore** dell'app Android Auto (dieci tap su
+   *Versione*);
+3. accendere *Avvia server head unit* nelle impostazioni sviluppatore;
+4. `adb forward tcp:5277 tcp:5277` prima di aprire la **Desktop Head Unit**
+   (DHU) sull'host: senza il forward la DHU resta su *Waiting for phone*.
+
+È l'unico modo per vedere barra a schede, griglia di tile e pagina **In
+riproduzione** senza auto. Nell'ultimo giro (31/12/2026) le schermate **Libreria
+→ In riproduzione** e la barra di riproduzione **non** sono state ricontrollate:
+la verifica è rimasta ai test unitari e alla compilazione.
 
 ## Verifiche ancora necessarie
 
@@ -251,24 +360,33 @@ ridisegnata dall'host) appena la coda diventa una radio o smette di esserlo.
 5. Verificare che la riga **Riproduzione casuale** compaia sopra i brani di
    playlist e album e avvii l'intera raccolta in ordine casuale (icona shuffle
    attiva nella sessione).
-6. Verificare che la radice mostri le quattro schede **Home**, **Recenti**,
-   **Sfoglia**, **Libreria** e che le voci di ogni scheda aprano il livello
-   atteso; che **Recenti** si popoli solo dopo aver avviato una playlist.
-7. Verificare che la custom action **Artist radio** compaia in riproduzione e
+6. Verificare che alla radice **non** compaia la barra a schede e che l'auto
+   apra direttamente la griglia di tile; che **Recenti** si popoli solo dopo
+   aver avviato una playlist e si raggiunga dal tile **Ascoltati di recente**,
+   **Sfoglia** dal tile **Generi Mood** e **Libreria** dal tile **Libreria**.
+7. Verificare che la scheda **Home** mostri i dieci tile del telefono nello
+   stesso ordine (Libreria, Radio FM, Podcast, Creato per te, Di tendenza, Nuove
+   uscite, Ascoltati di recente, Infinity, Generi Musicali, Generi Mood), ognuno
+   con il quadrato colorato del tile invece dell'icona dell'app, e che ognuno
+   apra il proprio nodo. Verificare che **Creato per te**, **Infinity** e i mix di
+   **Generi Musicali** mostrino **Riproduzione casuale** più i brani e avviino la
+   coda infinita, e che con il telefono in modalità aereo un mix vuoto non blocchi
+   l'apertura della pagina.
+8. Verificare che la custom action **Artist radio** compaia in riproduzione e
    avvii una coda "‹artista› Radio" senza toccare il cuore.
-8. Verificare che in **Libreria → Artisti** ogni artista apra la pagina con
+9. Verificare che in **Libreria → Artisti** ogni artista apra la pagina con
    **Brani più popolari**, **Album**, **Singoli e EP**, **Compilation e
    playlist** e **Radio dell'artista**, e che le righe dei brani avviino la
    coda con l'etichetta dell'artista, dell'album o della playlist.
-9. Aprire un album e una compilation da **Libreria → Artisti** e verificare che
-   la prima riga sia **♡ Save to favorites**, che il tap la trasformi in
-   **♥ Remove from favorites** senza lasciare la pagina, e che la raccolta
-   compaia in **Album salvati** / **Preferiti** e si riapra con i suoi brani.
-10. Verificare che ogni pagina dei sottomenu (Libreria, Artisti, album,
+10. Aprire un album e una compilation da **Libreria → Artisti** e verificare che
+    la prima riga sia **♡ Save to favorites**, che il tap la trasformi in
+    **♥ Remove from favorites** senza lasciare la pagina, e che la raccolta
+    compaia in **Album salvati** / **Preferiti** e si riapra con i suoi brani.
+11. Verificare che ogni pagina dei sottomenu (Libreria, Artisti, album,
     compilation, Sfoglia, Nuove uscite, coda **In riproduzione**) parta con
     l'icona blu di LastWave e che il tap riporti alla scheda Home, e che nelle
     liste della scheda musicale OriginOS quell'icona non compaia.
-11. Aprire **Popolari ora** e poi **Country: Italy**: la pagina deve elencare la
+12. Aprire **Di tendenza** e poi **Country: Italy**: la pagina deve elencare la
     stessa Top 100 di `music.youtube.com/playlist?list=PL4fGSI1pDJn5BPviUFX4a3IMnAgyknC68`
     (in Italia il 23/11/2026: 1. *PER NOI (feat. Achille Lauro)*, 2. *Dai Dai*).
     Ripetere con **United Kingdom** (`PL4fGSI1pDJn688ebB8czINn0_nov50e3A`) e
@@ -276,13 +394,32 @@ ridisegnata dall'host) appena la coda diventa una radio o smette di esserlo.
     con la card «Live Performances» e deve comunque scegliere la Top 100. Con la
     rete in modalità aereo il nodo deve restare vuoto (nessuna classifica
     inventata) e non mostrare una lista diversa da quella ufficiale.
+13. Mettere il cuore su due o tre stazioni FM, avviarne una e verificare che
+    **avanti** e **indietro** (volante o schermo) passino alla preferita
+    successiva e precedente, che dall'ultima si ricominci dalla prima e che
+    l'indietro non riavvolga mai lo stream; su una stazione **senza** cuore la
+    coda è la stazione seguita dalle preferite. Dopo il salto il cuore in
+    riproduzione deve restare pieno (la stazione non deve diventare un brano
+    senza id).
 
-I test non sono stati eseguiti: su questo PC `java`/`javac`, Android Studio,
-Android SDK e `adb` non risultavano disponibili. L'installazione di Temurin JDK
-17 è stata annullata da Windows. `local.properties` indica
-`C:/Users/fcapp/Android/Sdk`, percorso che non è presente in questo ambiente;
-configurare il percorso SDK corretto sul PC di build, senza riutilizzare alla
-cieca il file locale.
+Ultimo giro di test (31/12/2026, `--rerun`):
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest --rerun --tests "com.lastwave.app.playback.RadioStationQueueTest" --tests "com.lastwave.app.playback.RadioStationSkipTest" --tests "com.lastwave.app.playback.AndroidAutoMediaLibrarySearchTest"
+```
+
+`BUILD SUCCESSFUL`: `AndroidAutoMediaLibrarySearchTest` 10 test,
+`RadioStationQueueTest` 5 test, `RadioStationSkipTest` 4 test, nessun
+fallimento. Prima di questo giro la suite `*AndroidAutoMediaLibrary*` +
+`*MusicGenres*` passava per intero; la suite completa non è stata rilanciata.
+`local.properties` indica `C:/Users/fcapp/Android/Sdk`: configurare il percorso
+SDK corretto sul PC di build, senza riutilizzare alla cieca il file locale.
+
+Nota sulla compilazione: una prima esecuzione è morta dentro
+`compileDebugUnitTestKotlin` con il solo messaggio *Compilation error. See log
+for more details* e nessun errore nel log, con due daemon Gradle da ~5,5 GB e
+2,2 GB di RAM liberi: rifatta dopo `gradlew --stop` è passata. Con 16 GB di RAM
+conviene fermare i daemon prima di ricompilare i test.
 
 L'APK già presente in `app/build/outputs/apk/debug/app-debug.apk` è datato
 18 novembre 2026, quindi precede queste modifiche e **non va usato per provarle**.

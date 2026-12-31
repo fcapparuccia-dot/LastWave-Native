@@ -8,6 +8,7 @@ import com.lastwave.app.data.radio.RadioFavoritesRepository
 import com.lastwave.app.data.ytmusic.YtMusicAuthManager
 import com.lastwave.app.playback.PlayableTrack
 import com.lastwave.app.playback.isLocalTrack
+import com.lastwave.app.playback.isRadioStation
 import com.lastwave.app.playback.toGeneratedTrack
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -71,7 +72,7 @@ class TrackLikeController @Inject constructor(
     }
 
     /** True when the heart of this track belongs to Radio preferite. */
-    fun isRadioStation(track: PlayableTrack): Boolean = !track.radioStationUuid.isNullOrBlank()
+    fun isRadioStation(track: PlayableTrack): Boolean = track.isRadioStation()
 
     /** Flips the local heart. Returns the new state; throws when storage could not be updated. */
     suspend fun toggle(track: PlayableTrack): Boolean {

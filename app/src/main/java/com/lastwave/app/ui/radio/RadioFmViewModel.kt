@@ -8,6 +8,8 @@ import com.lastwave.app.data.radio.RadioRepository
 import com.lastwave.app.data.radio.RadioStation
 import com.lastwave.app.data.radio.toPlayableTrack
 import com.lastwave.app.playback.MusicPlayer
+import com.lastwave.app.playback.PlayableTrack
+import com.lastwave.app.playback.RadioStationQueue
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,9 +49,7 @@ class RadioFmViewModel @Inject constructor(
     /** Avvia lo stream diretto della stazione (nessuna risoluzione YouTube/InnerTube). */
     fun playStation(station: RadioStation) {
         val track = station.toPlayableTrack()
-        viewModelScope.launch {
-            musicPlayer.playQueue(listOf(track), sourceLabel = "Radio FM")
-        }
+        viewModelScope.launch { playRadio(track) }
     }
 
     fun toggleFavorite(station: RadioStation) {
@@ -61,9 +61,18 @@ class RadioFmViewModel @Inject constructor(
     /** Avvia lo stream di una stazione preferita: niente directory da rileggere. */
     fun playFavorite(favorite: RadioFavorite) {
         val track = favorite.toPlayableTrack()
-        viewModelScope.launch {
-            musicPlayer.playQueue(listOf(track), sourceLabel = "Radio FM")
-        }
+        viewModelScope.launch { playRadio(track) }
+    }
+
+    /**
+     * La coda sono le stazioni preferite, con [track] al suo posto: i tasti
+     * skip passano alla preferita successiva invece di restare muti su una
+     * coda di un solo elemento.
+     */
+    private suspend fun playRadio(track: PlayableTrack) {
+        val favorites = runCatching { radioFavorites.getAll() }.getOrDefault(emptyList())
+        val selection = RadioStationQueue.build(track, favorites)
+        musicPlayer.playQueue(selection.tracks, startIndex = selection.startIndex, sourceLabel = "Radio FM")
     }
 
     /** Toglie la stazione dai preferiti (il cuore rosso della pagina preferiti). */

@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.4.3] - 2026-12-31
+
+### ✨ What's New
+
+* **Android Auto Opens on the Phone's Tile Grid:** the car now opens straight on the ten phone tiles, in the same order and colours as the app (**Libreria**, **Radio FM**, **Podcast**, **Creato per te**, **Di tendenza**, **Nuove uscite**, **Ascoltati di recente**, **Infinity**, **Generi Musicali**, **Generi Mood**). Every row carries the tile's own rounded square glyph instead of the app icon, and taps and voice commands open exactly the node the tile opens on the phone.
+* **Android Auto: No More Top Tabs:** the root exposes a single **Home** item, so Android Auto stops drawing its tab strip. **Recenti**, **Sfoglia** and **Libreria** are one tap away through the **Ascoltati di recente**, **Generi Mood** and **Libreria** tiles, and the rest of the tree is unchanged.
+* **Mix Pages for Creato per te, Infinity and Genres:** each mix opens with **Riproduzione casuale** above the tracks and plays one long queue pooled from the feed, liked songs and fresh finds — or, for a genre, from that genre's discovery list and search results. Pools are built once and reused for 30 minutes so a dead network leaves an empty page instead of a stuck one.
+* **FM Skip Now Moves Between Favourite Stations:** next/previous (wheel, screen or headset) used to do nothing while a radio station was playing, because the station was a one-item queue. It now hops from one hearted station to the next in the order the hearts were saved, wraps around at the end, ignores shuffle and never rewinds the live stream. A station without a heart leads the queue followed by the favourites.
+* **New App Icon Artwork:** refreshed LastWave logo with **blue**, **red**, **green** and **yellow** variants to pick in the appearance settings.
+* **Podcast Tile Goes Straight to Podcasts:** the feed's Podcast shortcut now opens the podcast chip already selected instead of the generic feed.
+
+### 🛠️ Fixed
+
+* **Radio identity across queue refreshes:** the FM station id now survives the `MediaItem` → `PlayableTrack` round trip, so a queue refresh no longer turns the playing station into a plain track (missing heart, dead skip).
+
 ## [5.2.3] - 2026-11-21
 
 ### ✨ What's New

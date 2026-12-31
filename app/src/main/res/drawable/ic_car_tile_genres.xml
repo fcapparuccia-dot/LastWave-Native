@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Icons: category - the car Home "Generi Musicali" tile. The SVG
+     circle of the icon (17.5, 17.5 r 4.5) is written as two arcs because a
+     VectorDrawable path only understands path data. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2l-5.5,9h11zM22,17.5A4.5,4.5 0,1,1 13,17.5A4.5,4.5 0,1,1 22,17.5zM3,13.5h8v8H3z" />
+</vector>

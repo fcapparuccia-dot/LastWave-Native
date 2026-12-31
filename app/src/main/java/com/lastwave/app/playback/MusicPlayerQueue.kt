@@ -257,12 +257,18 @@ internal fun MusicPlayer.shuffledUnplayedFirst(indices: List<Int>, keyAt: (Int) 
     }
 
 /** [wrap] = false stops at the end of the queue (shuffle: no replays) instead
- *  of starting the songs over; manual next keeps wrapping. */
-internal fun MusicPlayer.nextQueueIndex(state: MusicPlayerState, wrap: Boolean = true): Int {
+ *  of starting the songs over; manual next keeps wrapping. [sequential] walks
+ *  the list order even while shuffle is on: a radio queue is a station list,
+ *  not a song shuffle. */
+internal fun MusicPlayer.nextQueueIndex(
+    state: MusicPlayerState,
+    wrap: Boolean = true,
+    sequential: Boolean = false,
+): Int {
         val queue = state.queue
         if (queue.isEmpty()) return C.INDEX_UNSET
         val start = (state.currentIndex + 1).coerceAtLeast(0)
-        val ordered = if (state.shuffleEnabled) {
+        val ordered = if (state.shuffleEnabled && !sequential) {
             val played = if (wrap) emptySet() else synchronized(playHistory) { playHistory.toHashSet() }
             shuffledUnplayedFirst(queue.indices.toList()) { queue[it].mediaIdKey() }
                 .filter { queue[it].mediaIdKey() !in played }
@@ -273,15 +279,20 @@ internal fun MusicPlayer.nextQueueIndex(state: MusicPlayerState, wrap: Boolean =
             ?: C.INDEX_UNSET
     }
 
-internal fun MusicPlayer.previousQueueIndex(state: MusicPlayerState): Int {
+/** [wrap] restarts from the last entry when the head is behind the cursor: the
+ *  default follows repeat-all, the radio queue always wraps (there is no end
+ *  of queue for a station list). */
+internal fun MusicPlayer.previousQueueIndex(
+    state: MusicPlayerState,
+    wrap: Boolean = state.repeatMode == Player.REPEAT_MODE_ALL,
+): Int {
         val queue = state.queue
         if (queue.isEmpty()) return C.INDEX_UNSET
         val start = state.currentIndex - 1
         // Manual navigation only: repeat-one wraps like repeat-all so a
         // manual previous never silently does nothing (auto-advance still
         // replays in place on ONE via handleNaturalTrackEnd).
-        val wrapRepeat = state.repeatMode == Player.REPEAT_MODE_ALL
-        val ordered = (start downTo 0) + if (wrapRepeat) (queue.lastIndex downTo 0) else emptyList()
+        val ordered = (start downTo 0) + if (wrap) (queue.lastIndex downTo 0) else emptyList()
         return ordered.firstOrNull { queue[it].mediaIdKey() !in unavailableMediaIds }
             ?: C.INDEX_UNSET
     }

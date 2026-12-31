@@ -1,6 +1,7 @@
 package com.lastwave.app.ui.genres
 
 import com.google.common.truth.Truth.assertThat
+import com.lastwave.app.data.music.musicGenres
 import org.junit.Test
 
 class MusicGenresTest {

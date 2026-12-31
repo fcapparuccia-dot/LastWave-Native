@@ -1,10 +1,17 @@
 package com.lastwave.app.playback
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.net.Uri
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.MediaDescriptionCompat
 import android.util.Base64
+import androidx.annotation.ColorInt
+import androidx.annotation.DrawableRes
+import com.lastwave.app.data.feed.FeedRepository
+import com.lastwave.app.data.generate.GenresRepository
 import com.lastwave.app.data.generate.LocalAudioFormats
 import com.lastwave.app.data.generate.youtubeVideoIdOrNull
 import com.lastwave.app.data.local.SettingsPreferences
@@ -16,6 +23,7 @@ import com.lastwave.app.data.music.InnerTubeMusicApi
 import com.lastwave.app.data.music.MoodGroup
 import com.lastwave.app.data.music.MoodTile
 import com.lastwave.app.data.music.MoodsRepository
+import com.lastwave.app.data.music.musicGenres
 import com.lastwave.app.data.music.NewReleaseCard
 import com.lastwave.app.data.music.NewReleasesCollections
 import com.lastwave.app.data.music.YouTubeMusicTrack
@@ -68,6 +76,8 @@ class AndroidAutoMediaLibrary @Inject constructor(
     private val carMediaFavorites: CarMediaFavorites,
     private val artistRepository: ArtistRepository,
     private val statsRepository: SongPlayStatsRepository,
+    private val feedRepository: FeedRepository,
+    private val genresRepository: GenresRepository,
     private val moodsRepository: MoodsRepository,
     private val podcastRepository: PodcastRepository,
     private val radioRepository: RadioRepository,
@@ -151,6 +161,29 @@ class AndroidAutoMediaLibrary @Inject constructor(
     }
 
     /**
+     * Tracks behind a section queue (the phone Home's "Creato per te",
+     * "Infinity" and the genre mixes) with when they were built: like the
+     * charts, the car asks for the same node again on every ignition.
+     */
+    private data class SectionPool(
+        val tracks: List<PlayableTrack>,
+        val fetchedAtMillis: Long,
+    )
+
+    // The three pools the phone builds from the Home feed: one is enough to
+    // play for an hour, and resolving them costs a network round trip.
+    @Volatile private var myMixCache: SectionPool? = null
+    @Volatile private var infinityCache: SectionPool? = null
+    private val genrePools = object : LinkedHashMap<String, SectionPool>(4, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, SectionPool>?,
+        ): Boolean = size > MAX_CACHED_GENRE_MIXES
+    }
+
+    /** Bitmaps already drawn for the Home tiles, keyed by the tile's icon. */
+    private val homeTileIcons = mutableMapOf<Int, Bitmap>()
+
+    /**
      * Rows of the last pages returned, keyed by node. Browsing a favorite row
      * (see [favoriteActionItem]) must show the page it was tapped on without
      * resolving the collection again: a network round trip puts a spinner in
@@ -175,7 +208,11 @@ class AndroidAutoMediaLibrary @Inject constructor(
     suspend fun loadChildren(parentId: String, state: MusicPlayerState): List<MediaBrowserCompat.MediaItem> {
         val children = when {
             parentId == ROOT_ID -> rootItems()
-            parentId == HOME_ID -> homeItems(state)
+            parentId == HOME_ID -> homeItems()
+            parentId == MY_MIX_ID -> sectionQueueRows(MY_MIX_ID, MY_MIX_LABEL, myMixPool().tracks)
+            parentId == INFINITY_ID -> sectionQueueRows(INFINITY_ID, INFINITY_LABEL, infinityPool().tracks)
+            parentId == MUSIC_GENRES_ID -> musicGenreItems()
+            parentId.startsWith(GENRE_MIX_PREFIX) -> genreMixRows(parentId)
             parentId == RECENT_ID -> recentItems()
             parentId == BROWSE_ID -> browseGroupItems()
             parentId.startsWith(BROWSE_GROUP_PREFIX) -> browseTileItems(parentId)
@@ -414,6 +451,32 @@ class AndroidAutoMediaLibrary @Inject constructor(
 
     suspend fun playMediaId(mediaId: String, player: MusicPlayer): Boolean = when {
         mediaId == QUEUE_ID -> player.state.value.current?.let { player.resume(); true } ?: false
+        mediaId == MY_MIX_ID -> playQueueFrom(
+            myMixPool().tracks,
+            0,
+            MY_MIX_LABEL,
+            player,
+            enableRadioContinuation = true,
+        )
+        mediaId == INFINITY_ID -> playQueueFrom(
+            infinityPool().tracks,
+            0,
+            INFINITY_LABEL,
+            player,
+            enableRadioContinuation = true,
+        )
+        mediaId.startsWith(GENRE_MIX_PREFIX) -> {
+            val genre = musicGenres.firstOrNull { it.tag == mediaId.removePrefix(GENRE_MIX_PREFIX) }
+            genre != null && playQueueFrom(
+                genreMixPool(genre.tag, genre.label).tracks,
+                0,
+                genre.label,
+                player,
+                enableRadioContinuation = true,
+            )
+        }
+        mediaId.startsWith(SECTION_TRACK_PREFIX) ->
+            playCachedQueueTrack(mediaId, SECTION_TRACK_PREFIX, "Android Auto", player)
         mediaId == DOWNLOADS_ID -> playDownloads(player)
         mediaId.startsWith(SHUFFLE_ACTION_PREFIX) -> playShuffled(mediaId, player)
         mediaId.startsWith(SEARCH_RADIO_PLAY_PREFIX) -> playSearchRadio(mediaId, player)
@@ -943,83 +1006,164 @@ class AndroidAutoMediaLibrary @Inject constructor(
         return runCatching { ytMusicLibraryManager.loadDetail(playlistId) }.getOrNull() ?: local
     }
 
-    /** Spotify-shaped root: four browsable tabs, nothing else. */
+    /**
+     * Un solo nodo alla radice: la barra a schede dell'auto sparisce e la Home
+     * (le dieci tile) è la schermata d'ingresso. Recenti, Sfoglia e Libreria
+     * restano raggiungibili dalle tile, non da schede separate.
+     */
     private fun rootItems(): List<MediaBrowserCompat.MediaItem> = listOf(
         browsableItem(HOME_ID, "Home", "Novità, classifiche e ultimi ascolti"),
-        browsableItem(RECENT_ID, "Recenti", "Brani e playlist ascoltati di recente"),
-        browsableItem(BROWSE_ID, "Sfoglia", "Cerca per genere musicale"),
-        browsableItem(LIBRARY_ID, "Libreria", "Playlist, album, artisti e podcast"),
     )
 
-    private suspend fun homeItems(state: MusicPlayerState): List<MediaBrowserCompat.MediaItem> = buildList {
-        add(
-            browsableItem(
-                mediaId = QUEUE_ID,
-                title = "In riproduzione",
-                subtitle = if (state.queue.isEmpty()) "Nessuna coda attiva" else trackCountLabel(state.queue.size),
-                playable = state.current != null,
-            ),
-        )
-        // Liked Songs and Local songs are ordinary saved playlists: pointing the
-        // tab straight at their media ids reuses the playlist node, its track
-        // list and its voice playback instead of duplicating them here.
-        likedSongsRow()?.let { add(it) }
-        // The one node that has music on a fresh install: no playlist, no
-        // download and no history yet.
-        add(
-            browsableItem(
-                mediaId = CHARTS_ID,
-                title = "Popolari ora",
-                subtitle = "Di tendenza su YouTube Music",
-            ),
-        )
-        add(
-            browsableItem(
-                mediaId = NEW_RELEASES_ID,
-                title = "Nuove uscite",
-                subtitle = "Singoli, album e playlist",
-            ),
-        )
-        val recent = runCatching { recentlyPlayedTracks() }.getOrDefault(emptyList())
-        if (recent.isNotEmpty()) {
-            add(
-                browsableItem(
-                    mediaId = RECENT_ID,
-                    title = "Ascoltati di recente",
-                    subtitle = trackCountLabel(recent.size),
-                ),
+    /** One tile of the phone Home: where it goes, what it says and how it looks. */
+    private data class HomeTile(
+        val mediaId: String,
+        val title: String,
+        val subtitle: String,
+        @DrawableRes val iconRes: Int,
+        @ColorInt val container: Int,
+        @ColorInt val content: Int,
+    )
+
+    /**
+     * The ten tiles of the Android Auto Home, in the phone's order: Libreria,
+     * Radio FM, Podcast, Creato per te, Di tendenza, Nuove uscite, Ascoltati di
+     * recente, Infinity, Generi Musicali and Generi Mood. Labels, icons and
+     * colours are the ones of the phone grid (`ui/home/HomeShortcuts.kt`): the
+     * car Home is meant to read as the phone's, so keep the two lists in sync.
+     */
+    private val homeTiles: List<HomeTile> = listOf(
+        HomeTile(
+            mediaId = LIBRARY_ID,
+            title = "Libreria",
+            subtitle = "Playlist, album, artisti e podcast",
+            iconRes = com.lastwave.app.R.drawable.ic_car_tile_library,
+            container = 0xFFC9FB00.toInt(),
+            content = 0xFF1A2D00.toInt(),
+        ),
+        HomeTile(
+            mediaId = RADIO_FM_ID,
+            title = "Radio FM",
+            subtitle = "Stazioni FM italiane in diretta",
+            iconRes = com.lastwave.app.R.drawable.ic_car_tile_radio,
+            container = 0xFF0A7285.toInt(),
+            content = 0xFFE8FBFF.toInt(),
+        ),
+        HomeTile(
+            mediaId = LIBRARY_PODCASTS_ID,
+            title = "Podcast",
+            subtitle = "I tuoi show",
+            iconRes = com.lastwave.app.R.drawable.ic_car_tile_podcast,
+            container = 0xFF6A3FD0.toInt(),
+            content = 0xFFF4F0FF.toInt(),
+        ),
+        HomeTile(
+            mediaId = MY_MIX_ID,
+            title = "Creato per te",
+            subtitle = "Il tuo mix, rifatto per te",
+            iconRes = com.lastwave.app.R.drawable.ic_car_tile_for_you,
+            container = 0xFFC2326F.toInt(),
+            content = 0xFFFFF0F6.toInt(),
+        ),
+        HomeTile(
+            mediaId = CHARTS_ID,
+            title = "Di tendenza",
+            subtitle = "Le classifiche di YouTube Music",
+            iconRes = com.lastwave.app.R.drawable.ic_car_tile_trending,
+            container = 0xFFB54E0D.toInt(),
+            content = 0xFFFFF3E8.toInt(),
+        ),
+        HomeTile(
+            mediaId = NEW_RELEASES_ID,
+            title = "Nuove uscite",
+            subtitle = "Singoli, album e playlist",
+            iconRes = com.lastwave.app.R.drawable.ic_car_tile_releases,
+            container = 0xFF22794A.toInt(),
+            content = 0xFFEAFBF0.toInt(),
+        ),
+        HomeTile(
+            mediaId = RECENT_ID,
+            title = "Ascoltati di recente",
+            subtitle = "Gli ultimi brani ascoltati",
+            iconRes = com.lastwave.app.R.drawable.ic_car_tile_recent,
+            container = 0xFF1F5FC0.toInt(),
+            content = 0xFFECF4FF.toInt(),
+        ),
+        HomeTile(
+            mediaId = INFINITY_ID,
+            title = "Infinity",
+            subtitle = "Musica senza fine",
+            iconRes = com.lastwave.app.R.drawable.ic_car_tile_infinity,
+            container = 0xFFC9960A.toInt(),
+            content = 0xFF241B00.toInt(),
+        ),
+        HomeTile(
+            mediaId = MUSIC_GENRES_ID,
+            title = "Generi Musicali",
+            subtitle = "Pop, Rock, Hip Hop e altri",
+            iconRes = com.lastwave.app.R.drawable.ic_car_tile_genres,
+            container = 0xFFB32B21.toInt(),
+            content = 0xFFFFF0EE.toInt(),
+        ),
+        HomeTile(
+            mediaId = BROWSE_ID,
+            title = "Generi Mood",
+            subtitle = "Cerca per umore e atmosfera",
+            iconRes = com.lastwave.app.R.drawable.ic_car_tile_mood,
+            container = 0xFF3D47A8.toInt(),
+            content = 0xFFEDEFFF.toInt(),
+        ),
+    )
+
+    /**
+     * The tile's icon as the car can draw it: a rounded square in the phone's
+     * container colour with the glyph on top, which is how the phone paints the
+     * tile. Built once per icon and reused; null when the app's resources are
+     * not at hand (the row then falls back to the app icon, see
+     * [browsableItem]).
+     */
+    private fun homeTileIcon(tile: HomeTile): Bitmap? {
+        synchronized(homeTileIcons) { homeTileIcons[tile.iconRes] }?.let { return it }
+        val drawn = runCatching {
+            val size = HOME_TILE_ICON_PX
+            val icon = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(icon)
+            val radius = size * HOME_TILE_CORNER_RATIO
+            canvas.drawRoundRect(
+                0f,
+                0f,
+                size.toFloat(),
+                size.toFloat(),
+                radius,
+                radius,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tile.container },
             )
-        }
-        add(
-            browsableItem(
-                mediaId = DOWNLOADS_ID,
-                title = "Download",
-                subtitle = "Musica disponibile offline",
-                playable = true,
-            ),
-        )
-        runCatching { playlistRepository.getLocalSongs() }.getOrNull()
-            ?.takeIf { it.tracks.isNotEmpty() }
-            ?.let { local ->
-                add(
-                    browsableItem(
-                        mediaId = "$PLAYLIST_PREFIX${local.id}",
-                        title = "Su questo dispositivo",
-                        subtitle = trackCountLabel(local.tracks.size),
-                        iconUri = local.coverUri(),
-                    ),
-                )
+            context.getDrawable(tile.iconRes)?.mutate()?.let { glyph ->
+                glyph.setTint(tile.content)
+                val inset = (size * HOME_TILE_GLYPH_INSET_RATIO).toInt()
+                glyph.setBounds(inset, inset, size - inset, size - inset)
+                glyph.draw(canvas)
             }
-        val favorites = carMediaFavorites.getAll()
-        if (favorites.isNotEmpty()) {
-            add(
-                browsableItem(
-                    mediaId = FAVORITES_ID,
-                    title = "Preferiti",
-                    subtitle = "${favorites.size} album e playlist salvati",
-                ),
-            )
-        }
+            icon
+        }.getOrNull() ?: return null
+        return synchronized(homeTileIcons) { homeTileIcons.getOrPut(tile.iconRes) { drawn } }
+    }
+
+
+    /**
+     * The Home tab is the phone's Home: the same ten shortcut tiles, in the
+     * same order, each row carrying the phone tile's icon and colour. Rows stay
+     * browsable — opening a tile shows what is inside it, the way the phone
+     * opens the tile's own page — while voice playback reaches the same
+     * content through [playMediaId].
+     */
+    private fun homeItems(): List<MediaBrowserCompat.MediaItem> = homeTiles.map { tile ->
+        browsableItem(
+            mediaId = tile.mediaId,
+            title = tile.title,
+            subtitle = tile.subtitle,
+            iconBitmap = homeTileIcon(tile),
+        )
     }
 
     /** Playlists first, then songs: the two things the tab promises. */
@@ -1170,6 +1314,39 @@ class AndroidAutoMediaLibrary @Inject constructor(
                 },
             ),
         )
+        // The Home tab is the phone's tile grid now, so the rows it used to
+        // carry — downloads, the songs on this device and the saved favorites
+        // — live here, one tap away under "Libreria".
+        add(
+            browsableItem(
+                mediaId = DOWNLOADS_ID,
+                title = "Download",
+                subtitle = "Musica disponibile offline",
+                playable = true,
+            ),
+        )
+        runCatching { playlistRepository.getLocalSongs() }.getOrNull()
+            ?.takeIf { it.tracks.isNotEmpty() }
+            ?.let { local ->
+                add(
+                    browsableItem(
+                        mediaId = "$PLAYLIST_PREFIX${local.id}",
+                        title = "Su questo dispositivo",
+                        subtitle = trackCountLabel(local.tracks.size),
+                        iconUri = local.coverUri(),
+                    ),
+                )
+            }
+        val favorites = carMediaFavorites.getAll()
+        if (favorites.isNotEmpty()) {
+            add(
+                browsableItem(
+                    mediaId = FAVORITES_ID,
+                    title = "Preferiti",
+                    subtitle = "${favorites.size} album e playlist salvati",
+                ),
+            )
+        }
         if (runCatching { podcastRepository.isEnabledNow() }.getOrDefault(false)) {
             add(browsableItem(LIBRARY_PODCASTS_ID, "Podcast e show", "I tuoi show"))
         }
@@ -1183,6 +1360,16 @@ class AndroidAutoMediaLibrary @Inject constructor(
                 } else {
                     countLabel(savedRadios.size, "stazione", "stazioni")
                 },
+            ),
+        )
+        // The queue page used to be the first row of the Home tab; now that the
+        // Home is the phone's tile grid it lives at the bottom of the library,
+        // so the driver still reaches the current queue with a tap.
+        add(
+            browsableItem(
+                mediaId = QUEUE_ID,
+                title = "In riproduzione",
+                subtitle = "La coda in riproduzione",
             ),
         )
     }
@@ -1236,13 +1423,17 @@ class AndroidAutoMediaLibrary @Inject constructor(
         val streamUrl = decodeEntityId(encodedUrl) ?: return false
         // Le preferite portano nome, icona e MIME con sé: in auto la directory
         // può non essere raggiungibile.
-        val saved = runCatching { radioFavorites.getAll() }.getOrDefault(emptyList())
-            .firstOrNull { it.streamUrl.equals(streamUrl, ignoreCase = true) }
+        val favorites = runCatching { radioFavorites.getAll() }.getOrDefault(emptyList())
+        val saved = favorites.firstOrNull { it.streamUrl.equals(streamUrl, ignoreCase = true) }
         val track = saved?.toPlayableTrack() ?: run {
             val stations = runCatching { radioRepository.getItalianStations() }.getOrDefault(emptyList())
             radioRepository.findStationByUrl(stations, streamUrl)?.toRadioStationTrack()
         } ?: return false
-        player.playQueue(listOf(track), sourceLabel = "Radio FM")
+        // La coda sono le stazioni preferite: i tasti skip passano alla
+        // preferita successiva invece di restare muti su una coda di un solo
+        // elemento.
+        val selection = RadioStationQueue.build(track, favorites)
+        player.playQueue(selection.tracks, startIndex = selection.startIndex, sourceLabel = "Radio FM")
         return true
     }
 
@@ -1626,9 +1817,15 @@ class AndroidAutoMediaLibrary @Inject constructor(
         index: Int,
         label: String,
         player: MusicPlayer,
+        enableRadioContinuation: Boolean = false,
     ): Boolean {
         if (index !in tracks.indices) return false
-        player.playQueue(tracks, startIndex = index, sourceLabel = label)
+        player.playQueue(
+            tracks,
+            startIndex = index,
+            sourceLabel = label,
+            enableRadioContinuation = enableRadioContinuation,
+        )
         return true
     }
 
@@ -1871,6 +2068,157 @@ class AndroidAutoMediaLibrary @Inject constructor(
         }
         return tracks.distinctBy { it.videoId }.take(NEW_RELEASES_LIMIT)
     }
+    /** A pool is built again once it is this old, like the charts. */
+    private fun SectionPool?.isFresh(): Boolean =
+        this != null && System.currentTimeMillis() - fetchedAtMillis < SECTION_POOL_CACHE_MS
+
+    /**
+     * The tracks of a section queue, resolved again only when the cached pool
+     * is old — or when it came back empty, so the next visit retries the
+     * network instead of keeping a hole for a whole session.
+     */
+    private suspend fun sectionPool(
+        cached: SectionPool?,
+        build: suspend () -> List<PlayableTrack>,
+    ): SectionPool {
+        if (cached.isFresh()) return cached!!
+        val tracks = build().filter { it.title.isNotBlank() }.distinctBy { it.queueKey() }
+        return SectionPool(
+            tracks = tracks,
+            fetchedAtMillis = if (tracks.isEmpty()) 0L else System.currentTimeMillis(),
+        )
+    }
+
+    private suspend fun myMixPool(): SectionPool =
+        sectionPool(myMixCache) { myMixTracks() }.also { myMixCache = it }
+
+    private suspend fun infinityPool(): SectionPool =
+        sectionPool(infinityCache) { infinityTracks() }.also { infinityCache = it }
+
+    private suspend fun genreMixPool(tag: String, label: String): SectionPool {
+        val pool = sectionPool(synchronized(genrePools) { genrePools[tag] }) { genreTracks(tag, label) }
+        synchronized(genrePools) { genrePools[tag] = pool }
+        return pool
+    }
+
+    /**
+     * A section queue page: "Riproduzione casuale" and the tracks of the pool,
+     * the rows the phone's queue page lists for the same tile.
+     */
+    private suspend fun sectionQueueRows(
+        parentId: String,
+        label: String,
+        tracks: List<PlayableTrack>,
+    ): List<MediaBrowserCompat.MediaItem> = collectionRows(
+        parentId = parentId,
+        favorite = null,
+        label = label,
+        tracks = tracks,
+        trackMediaId = sectionTrackId(label),
+    )
+
+    /** Rows of a section queue name it too, so the car's queue shows where it came from. */
+    private fun sectionTrackId(label: String): (token: String, index: Int) -> String {
+        val encodedLabel = encodeEntityId(label)
+        return { token, index -> "$SECTION_TRACK_PREFIX$encodedLabel:$token:$index" }
+    }
+
+    /** "Generi Musicali": the twelve genres of the phone screen, in its order. */
+    private fun musicGenreItems(): List<MediaBrowserCompat.MediaItem> {
+        val tile = homeTiles.firstOrNull { it.mediaId == MUSIC_GENRES_ID }
+        return musicGenres.map { genre ->
+            browsableItem(
+                mediaId = "$GENRE_MIX_PREFIX${genre.tag}",
+                title = genre.label,
+                subtitle = "Il meglio del genere, brano per brano",
+                iconBitmap = tile?.let(::homeTileIcon),
+            )
+        }
+    }
+
+    private suspend fun genreMixRows(parentId: String): List<MediaBrowserCompat.MediaItem> {
+        val tag = parentId.removePrefix(GENRE_MIX_PREFIX)
+        val genre = musicGenres.firstOrNull { it.tag == tag } ?: return emptyList()
+        return sectionQueueRows(parentId, genre.label, genreMixPool(genre.tag, genre.label).tracks)
+    }
+
+
+
+    /**
+     * "Creato per te": the user's My Mix — the playlist the phone Home feed
+     * carries as its quick tile — and, when the feed has no mix to name, the
+     * pool the old My Mix tile played: recent songs, liked songs and the quick
+     * picks of the same feed.
+     */
+    private suspend fun myMixTracks(): List<PlayableTrack> {
+        val feed = runCatching { feedRepository.getCachedFeed() }.getOrNull()
+        val mix = feed?.quickTiles?.firstOrNull {
+            it.collection == "my_mix" || it.title.equals("My Mix", ignoreCase = true)
+        }
+        // The tile names the mix the phone plays: a saved playlist when the user
+        // has one, otherwise a YouTube Music playlist of the account.
+        val savedId = (mix?.localPlaylistId ?: mix?.playlistId?.toLongOrNull())
+        if (savedId != null) {
+            val tracks = bounded(MY_MIX_NETWORK_BUDGET_MS) { resolvePlaylistWithTracks(savedId) }
+                ?.tracks.orEmpty().map { it.toPlayableTrack() }
+            if (tracks.isNotEmpty()) return tracks
+        }
+        val playlistId = mix?.playlistId?.takeIf { it.isNotBlank() && it.toLongOrNull() == null }
+        if (playlistId != null) {
+            val tracks = bounded(MY_MIX_NETWORK_BUDGET_MS) {
+                innerTube.fetchPlaylist(playlistId, maxTracks = SECTION_POOL_LIMIT)
+            }?.tracks.orEmpty().map { it.toPlayableTrack(null, null) }
+            if (tracks.isNotEmpty()) return tracks
+        }
+        if (feed != null) {
+            val pool = feed.ytRecentSongs + feed.ytLikedSongs + feed.quickPicks
+            if (pool.isNotEmpty()) return pool.map { it.toPlayableTrack(null, null) }
+        }
+        val taste = bounded(MY_MIX_NETWORK_BUDGET_MS) { innerTube.fetchTasteSignals() }
+        val signals = taste?.recentTracks.orEmpty() + taste?.likedTracks.orEmpty() + taste?.feedTracks.orEmpty()
+        return signals.map { it.toPlayableTrack(null, null) }
+    }
+
+    /**
+     * "Infinity": a pool that never runs out — quick picks, liked songs and
+     * fresh finds of the Home feed, with the taste signals as the fallback for
+     * an account whose feed has not been built yet.
+     */
+    private suspend fun infinityTracks(): List<PlayableTrack> {
+        val feed = runCatching { feedRepository.getCachedFeed() }.getOrNull()
+        if (feed != null) {
+            val pool = feed.quickPicks + feed.ytLikedSongs + feed.freshFinds
+            if (pool.isNotEmpty()) return pool.map { it.toPlayableTrack(null, null) }
+        }
+        val taste = bounded(INFINITY_NETWORK_BUDGET_MS) { innerTube.fetchTasteSignals() }
+        val signals = taste?.likedTracks.orEmpty() + taste?.feedTracks.orEmpty() + taste?.recentTracks.orEmpty()
+        return signals.map { it.toPlayableTrack(null, null) }
+    }
+
+    /** A genre mix: the genre's tracks as Last.fm tags them, then a search for it. */
+    private suspend fun genreTracks(tag: String, label: String): List<PlayableTrack> = coroutineScope {
+        val query = label.ifBlank { tag }
+        val tagged = async {
+            bounded(GENRE_NETWORK_BUDGET_MS) { genresRepository.discoverMore(tag) }.orEmpty()
+        }
+        val searched = async {
+            bounded(GENRE_NETWORK_BUDGET_MS) {
+                innerTube.searchSongs(
+                    query = "$query songs",
+                    limit = GENRE_MIX_LIMIT,
+                    prefetchStreams = false,
+                )
+            }.orEmpty()
+        }
+        (tagged.await().map { it.toPlayableTrack() } + searched.await().map { it.toPlayableTrack(null, null) })
+            .take(SECTION_POOL_LIMIT)
+    }
+
+    /** The same song once, whichever node listed it: the video id is its identity. */
+    private fun PlayableTrack.queueKey(): String =
+        videoId?.takeIf(String::isNotBlank)?.let { "yt:$it" }
+            ?: "${title.trim()}|${artist.trim()}".lowercase()
+
 
     private suspend fun playShuffled(mediaId: String, player: MusicPlayer): Boolean {
         val target = mediaId.removePrefix(SHUFFLE_ACTION_PREFIX)
@@ -2033,18 +2381,22 @@ class AndroidAutoMediaLibrary @Inject constructor(
         subtitle: String,
         playable: Boolean = false,
         iconUri: String? = null,
+        iconBitmap: Bitmap? = null,
     ): MediaBrowserCompat.MediaItem {
         val flags = MediaBrowserCompat.MediaItem.FLAG_BROWSABLE or
             if (playable) MediaBrowserCompat.MediaItem.FLAG_PLAYABLE else 0
-        return MediaBrowserCompat.MediaItem(
-            MediaDescriptionCompat.Builder()
-                .setMediaId(mediaId)
-                .setTitle(title)
-                .setSubtitle(subtitle)
-                .setIconUri(iconUri?.toSafeUri() ?: appIconUri())
-                .build(),
-            flags,
-        )
+        val description = MediaDescriptionCompat.Builder()
+            .setMediaId(mediaId)
+            .setTitle(title)
+            .setSubtitle(subtitle)
+        // A drawn icon (the Home tiles) wins over the URIs: the car draws it as
+        // it comes, without fetching anything for the row.
+        if (iconBitmap != null) {
+            description.setIconBitmap(iconBitmap)
+        } else {
+            description.setIconUri(iconUri?.toSafeUri() ?: appIconUri())
+        }
+        return MediaBrowserCompat.MediaItem(description.build(), flags)
     }
 
     private fun playableItem(
@@ -2200,6 +2552,32 @@ class AndroidAutoMediaLibrary @Inject constructor(
         private const val SEARCH_DETAIL_NETWORK_BUDGET_MS = 8_000L
         private const val VOICE_SEARCH_BUDGET_MS = 10_000L
         private const val CHART_NETWORK_BUDGET_MS = 8_000L
+        // The Home tiles are the phone's grid, node for node.
+        /** "Creato per te": the user's My Mix. */
+        const val MY_MIX_ID = "category:my_mix"
+        /** "Infinity": the endless pool built from the Home feed. */
+        const val INFINITY_ID = "category:infinity"
+        /** "Generi Musicali": the twelve genres of the phone screen. */
+        const val MUSIC_GENRES_ID = "category:music_genres"
+        /** A genre mix: prefix + the genre's Last.fm tag. */
+        private const val GENRE_MIX_PREFIX = "genre-mix:"
+        /** Base64 queue label, then the queue token, then the row index. */
+        private const val SECTION_TRACK_PREFIX = "section-track:"
+        private const val MY_MIX_LABEL = "Creato per te"
+        private const val INFINITY_LABEL = "Infinity"
+        /** Rows a section queue lists, and its search's size before the merge. */
+        private const val SECTION_POOL_LIMIT = 50
+        private const val GENRE_MIX_LIMIT = 30
+        /** Like the charts: the pools cost a network round trip per ignition. */
+        private const val SECTION_POOL_CACHE_MS = 30 * 60 * 1000L
+        private const val MAX_CACHED_GENRE_MIXES = 3
+        private const val MY_MIX_NETWORK_BUDGET_MS = 8_000L
+        private const val INFINITY_NETWORK_BUDGET_MS = 8_000L
+        private const val GENRE_NETWORK_BUDGET_MS = 8_000L
+        /** Home tile icons: a rounded square in the tile's colour, glyph on top. */
+        private const val HOME_TILE_ICON_PX = 96
+        private const val HOME_TILE_CORNER_RATIO = 0.22f
+        private const val HOME_TILE_GLYPH_INSET_RATIO = 0.24f
     }
 }
 

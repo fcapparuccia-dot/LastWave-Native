@@ -3743,7 +3743,12 @@ class MusicPlayer @Inject constructor(
         val isResolvingCurrent = pendingState.currentIndex != player.currentMediaItemIndex ||
             playRequest?.isActive == true
         val pos = if (isResolvingCurrent) 0L else player.currentPosition
-        if (pos > 5_000) {
+        if (pendingState.current?.isRadioStation() == true) {
+            // Una stazione FM è un flusso live: non c'è un inizio da
+            // riavvolgere e la coda sono le stazioni preferite, quindi
+            // indietro cambia stazione invece di ripartire da zero.
+            skipRadioStation(pendingState, forward = false)
+        } else if (pos > 5_000) {
             seekTo(0)
         } else {
             // Under shuffle, walk the explicit listening history first:
@@ -3800,6 +3805,12 @@ class MusicPlayer @Inject constructor(
             return@onMain
         }
         val pendingState = _state.value
+        if (pendingState.current?.isRadioStation() == true) {
+            // Avanti fra le stazioni: la coda è l'elenco delle preferite e la
+            // direzione è quella della lista (lo shuffle non c'entra).
+            skipRadioStation(pendingState, forward = true)
+            return@onMain
+        }
         recordHistory(pendingState.current?.mediaIdKey())
         val timeline = player.currentTimeline
         val fromIndex = if (pendingState.currentIndex in 0 until player.mediaItemCount) {
@@ -3839,6 +3850,22 @@ class MusicPlayer @Inject constructor(
             if (it in 0 until player.mediaItemCount) resolveAndPlayQueueItem(it)
             else playPendingQueueItem(it, pendingState)
         }
+    }
+
+    /**
+     * Skip fra le stazioni FM: la coda è l'elenco delle preferite, sempre in
+     * ordine di lista e con ripartenza dall'inizio, perché una stazione non ha
+     * né uno shuffle da rispettare né una fine coda.
+     */
+    private fun skipRadioStation(snapshot: MusicPlayerState, forward: Boolean) {
+        val index = if (forward) {
+            nextQueueIndex(snapshot, wrap = true, sequential = true)
+        } else {
+            previousQueueIndex(snapshot, wrap = true)
+        }
+        if (index == C.INDEX_UNSET) return
+        if (index in 0 until player.mediaItemCount) resolveAndPlayQueueItem(index)
+        else playPendingQueueItem(index, snapshot)
     }
 
     private fun recordHistory(mediaIdKey: String?) {
@@ -9276,6 +9303,10 @@ internal fun PlayableTrack.toMediaItem(resolved: MusicPlayer.ResolvedStream? = n
                         internalTrackId?.takeIf { it.isNotBlank() }?.let { putString("internalTrackId", it) }
                         putString("mediaType", mediaType.name)
                         showId?.takeIf { it.isNotBlank() }?.let { putString("showId", it) }
+                        // La stazione FM deve sopravvivere al viaggio
+                        // MediaItem→PlayableTrack: cuore e skip radio leggono
+                        // questo id, non il titolo.
+                        radioStationUuid?.takeIf { it.isNotBlank() }?.let { putString("radioStationUuid", it) }
                     }
                 )
                 .build(),
@@ -9365,6 +9396,7 @@ internal fun MediaItem.toPlayableTrack(): PlayableTrack {
         mediaType = mediaType,
         showId = mediaMetadata.extras?.getString("showId"),
         trackNumber = mediaMetadata.trackNumber ?: mediaMetadata.extras?.getInt("trackNumber")?.takeIf { it > 0 },
+        radioStationUuid = mediaMetadata.extras?.getString("radioStationUuid"),
     )
 }
 
